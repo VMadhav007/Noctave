@@ -301,7 +301,7 @@ fn download(uri: &str, limit: usize) -> Option<Vec<u8>> {
             concat!(
                 "Noctave/",
                 env!("CARGO_PKG_VERSION"),
-                " (https://github.com/VMadhav007/kyomei-verse)"
+                " (https://github.com/VMadhav007/Noctave)"
             ),
             "--",
             uri,

@@ -8,10 +8,10 @@ Download **one file** for your 64-bit Intel or AMD computer. No GitHub account o
 
 | System | Download | Install |
 | --- | --- | --- |
-| Windows 10 (1809+) or 11 | [Noctave-Setup.exe](https://github.com/VMadhav007/kyomei-verse/releases/latest/download/Noctave-Setup.exe) | Double-click the installer, then open Noctave from Start. |
-| Ubuntu 24.04+ / Debian 13+ | [Noctave-amd64.deb](https://github.com/VMadhav007/kyomei-verse/releases/latest/download/Noctave-amd64.deb) | Open with your software installer and click **Install**. |
-| Fedora / openSUSE Tumbleweed | [Noctave-x86_64.rpm](https://github.com/VMadhav007/kyomei-verse/releases/latest/download/Noctave-x86_64.rpm) | Open with your software installer and click **Install**. |
-| Other Linux, including Arch and Manjaro | [Noctave-x86_64.AppImage](https://github.com/VMadhav007/kyomei-verse/releases/latest/download/Noctave-x86_64.AppImage) | In **Properties → Permissions**, allow execution, then double-click. |
+| Windows 10 (1809+) or 11 | [Noctave-Setup.exe](https://github.com/VMadhav007/Noctave/releases/latest/download/Noctave-Setup.exe) | Double-click the installer, then open Noctave from Start. |
+| Ubuntu 24.04+ / Debian 13+ | [Noctave-amd64.deb](https://github.com/VMadhav007/Noctave/releases/latest/download/Noctave-amd64.deb) | Open with your software installer and click **Install**. |
+| Fedora / openSUSE Tumbleweed | [Noctave-x86_64.rpm](https://github.com/VMadhav007/Noctave/releases/latest/download/Noctave-x86_64.rpm) | Open with your software installer and click **Install**. |
+| Other Linux, including Arch and Manjaro | [Noctave-x86_64.AppImage](https://github.com/VMadhav007/Noctave/releases/latest/download/Noctave-x86_64.AppImage) | In **Properties → Permissions**, allow execution, then double-click. |
 
 Linux builds target glibc 2.39+. The AppImage uses your system’s GTK 4 and curl. If FUSE is unavailable, run `./Noctave-x86_64.AppImage --appimage-extract-and-run` from the download folder.
 
