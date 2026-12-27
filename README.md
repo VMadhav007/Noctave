@@ -38,3 +38,13 @@ tar -xzf noctave-*-linux-amd64.tar.gz
 ### First song
 
 Play a song in Spotify or another desktop player. Noctave sends track details to [LRCLIB](https://lrclib.net/) to find lyrics. Press **Ctrl+O** to load a timed `.lrc` file or launch with `--offline` to disable online lookups.
+
+### Uninstall
+
+Close Noctave first. For portable installs, open a terminal in the parent folder of the extracted app. Check the folder name before confirming deletion. Everything inside it will be removed.
+
+| Install | Command |
+| --- | --- |
+| Windows portable (PowerShell) | `Remove-Item -LiteralPath .\Noctave-Windows-x64 -Recurse -Confirm` |
+| Ubuntu / Debian (.deb) | `sudo apt remove noctave` |
+| Linux portable | `rm -rI -- ./noctave` |
