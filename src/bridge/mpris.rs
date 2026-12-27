@@ -285,7 +285,7 @@ impl Bus {
 #[ignore = "requires tests/mpris.py on a private session bus"]
 fn fixture_controls() {
     let bus = Bus::open().unwrap();
-    let name = "org.mpris.MediaPlayer2.KyomeiFixture";
+    let name = "org.mpris.MediaPlayer2.NoctaveFixture";
     let read = || bus.state(name).unwrap();
     let first = bus.current(name).unwrap();
     assert_eq!(first.player, name);

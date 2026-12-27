@@ -299,7 +299,7 @@ fn download(uri: &str, limit: usize) -> Option<Vec<u8>> {
             &limit.to_string(),
             "--user-agent",
             concat!(
-                "KyomeiVerse/",
+                "Noctave/",
                 env!("CARGO_PKG_VERSION"),
                 " (https://github.com/VMadhav007/kyomei-verse)"
             ),

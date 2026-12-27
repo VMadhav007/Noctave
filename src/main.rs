@@ -1418,11 +1418,11 @@ extern "C" fn key(_: Handle, value: c_uint, _: c_uint, modifiers: c_uint, _: Han
 
 fn run(state: State) -> Result<(), String> {
     unsafe {
-        g_set_prgname(c"auxora".as_ptr());
-        g_set_application_name(c"Auxora".as_ptr());
+        g_set_prgname(c"noctave".as_ptr());
+        g_set_application_name(c"Noctave".as_ptr());
         if gtk_init_check() == 0 {
             return Err(
-                "Couldn’t open a desktop display. Run Auxora from your desktop session.".into(),
+                "Couldn’t open a desktop display. Run Noctave from your desktop session.".into(),
             );
         }
         let window = gtk_window_new();
@@ -1433,7 +1433,8 @@ fn run(state: State) -> Result<(), String> {
         let progress = gtk_drawing_area_new();
         let header_layer = gtk_drawing_area_new();
         let main_loop = g_main_loop_new(ptr::null_mut(), 0);
-        gtk_window_set_title(window, c"Auxora".as_ptr());
+        gtk_window_set_title(window, c"Noctave".as_ptr());
+        gtk_window_set_icon_name(window, c"noctave".as_ptr());
         gtk_window_set_default_size(window, WIDTH, HEIGHT);
         gtk_window_set_decorated(window, 0);
         gtk_widget_set_size_request(area, MIN_WIDTH, MIN_HEIGHT);
@@ -1592,7 +1593,7 @@ fn launch() -> Result<(), String> {
             }
             Some("--help" | "-h") => {
                 println!(
-                    "Auxora — kinetic lyrics for Windows and Linux\n\nUsage: auxora [--live] [--offline] [--lrc FILE] [--cover IMAGE] [--constellation | --space | --poster | --pop | --orbit | --aura] [--reduce-motion]\n       auxora --snapshot FILE.png [--constellation | --space | --poster | --pop | --orbit | --aura]\n\nSpace  Play/pause     ←/→  Seek 5 seconds     F11  Fullscreen\nCtrl+O Open LRC       M    Appearance menu"
+                    "Noctave — kinetic lyrics for Windows and Linux\n\nUsage: noctave [--live] [--offline] [--lrc FILE] [--cover IMAGE] [--constellation | --space | --poster | --pop | --orbit | --aura] [--reduce-motion]\n       noctave --snapshot FILE.png [--constellation | --space | --poster | --pop | --orbit | --aura]\n\nSpace  Play/pause     ←/→  Seek 5 seconds     F11  Fullscreen\nCtrl+O Open LRC       M    Appearance menu"
                 );
                 return Ok(());
             }
@@ -1670,7 +1671,7 @@ fn main() -> std::process::ExitCode {
     match launch() {
         Ok(()) => std::process::ExitCode::SUCCESS,
         Err(error) => {
-            eprintln!("Auxora: {error}");
+            eprintln!("Noctave: {error}");
             std::process::ExitCode::FAILURE
         }
     }

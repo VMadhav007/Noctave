@@ -30,6 +30,7 @@ unsafe extern "C" {
     pub fn gtk_init_check() -> c_int;
     pub fn gtk_window_new() -> Handle;
     pub fn gtk_window_set_title(window: Handle, title: *const c_char);
+    pub fn gtk_window_set_icon_name(window: Handle, name: *const c_char);
     pub fn gtk_window_set_default_size(window: Handle, width: c_int, height: c_int);
     pub fn gtk_window_set_child(window: Handle, child: Handle);
     pub fn gtk_window_present(window: Handle);

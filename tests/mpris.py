@@ -9,7 +9,7 @@ from gi.repository import GLib
 DBusGMainLoop(set_as_default=True)
 PLAYER = "org.mpris.MediaPlayer2.Player"
 bus = dbus.SessionBus()
-name = dbus.service.BusName("org.mpris.MediaPlayer2.KyomeiFixture", bus)
+name = dbus.service.BusName("org.mpris.MediaPlayer2.NoctaveFixture", bus)
 loop = GLib.MainLoop()
 
 

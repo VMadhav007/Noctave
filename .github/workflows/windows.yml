@@ -34,7 +34,7 @@ jobs:
         shell: pwsh
         run: |
           $env:Path = "$env:SystemRoot\System32;$env:SystemRoot"
-          $exe = Resolve-Path '${{ steps.package.outputs.folder }}/bin/auxora.exe'
+          $exe = Resolve-Path '${{ steps.package.outputs.folder }}/bin/noctave.exe'
           $run = Start-Process $exe -ArgumentList '--poster','--snapshot','preview.png' -PassThru -Wait
           if ($run.ExitCode -ne 0 -or !(Test-Path preview.png)) { throw "Snapshot failed ($($run.ExitCode))" }
           $window = Start-Process $exe -ArgumentList '--lrc','src/afterglow.lrc' -PassThru
@@ -45,6 +45,6 @@ jobs:
           }
       - uses: actions/upload-artifact@v4
         with:
-          name: Auxora-Windows-x64
+          name: Noctave-Windows-x64
           path: ${{ steps.package.outputs.folder }}
           if-no-files-found: error
