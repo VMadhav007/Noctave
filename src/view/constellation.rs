@@ -214,12 +214,7 @@ impl Renderer {
             let small = (13. + sustained * 12.) * unit;
             let large = (38. + sustained * 55.) * unit;
             let size = small + (large - small) * hold;
-            let face = if self.lyric_font == LyricFont::Default {
-                8
-            } else {
-                4
-            };
-            let style = Type::new(face, 80, rgba(WHITE, alpha)).wrap(1200., 1);
+            let style = Type::new(4, 80, rgba(WHITE, alpha)).wrap(1200., 1);
             let layout = self.layout(&line.text[word.bytes.clone()], style);
             let scale = (size / 80.)
                 .min(area.w * (0.092 + (0.41 - 0.092) * hold) / f64::from(layout.w.max(1)));

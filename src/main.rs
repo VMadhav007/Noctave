@@ -45,7 +45,7 @@ struct Dock {
     from: f64,
     open: bool,
     changed: Instant,
-    hide_after: Option<Instant>,
+    hide_after: Instant,
 }
 
 impl Dock {
@@ -54,7 +54,7 @@ impl Dock {
             from: 1.,
             open: true,
             changed: now,
-            hide_after: None,
+            hide_after: now + DOCK_HIDE_DELAY,
         }
     }
 
@@ -70,7 +70,7 @@ impl Dock {
     }
 
     fn reveal(&mut self, now: Instant) {
-        self.hide_after = Some(now + DOCK_HIDE_DELAY);
+        self.hide_after = now + DOCK_HIDE_DELAY;
     }
 
     fn sliding(&self, now: Instant) -> bool {
@@ -79,7 +79,7 @@ impl Dock {
     }
 
     fn update(&mut self, now: Instant, keep_open: bool, reduced: bool) {
-        let show = keep_open || self.hide_after.is_some_and(|deadline| now < deadline);
+        let show = keep_open || now < self.hide_after;
         if self.open != show {
             self.from = self.visibility(now, reduced);
             self.open = show;
@@ -509,7 +509,13 @@ impl State {
                     .map(|(key, bytes)| (key.as_str(), bytes.as_slice()))
             }),
             mode: self.mode,
-            appearance: self.appearance,
+            appearance: Appearance {
+                font: match (self.mode, self.appearance.font) {
+                    (Mode::Constellation, view::LyricFont::Default) => view::LyricFont::NewYork,
+                    (_, font) => font,
+                },
+                ..self.appearance
+            },
             header_visibility: self.header.visibility(now, self.reduced),
             dock_visibility: self.dock.visibility(now, self.reduced),
             scene_progress: self.scene_progress(now),
@@ -730,6 +736,7 @@ impl App {
             .with_header(
                 self.state.header.visibility(now, self.state.reduced),
                 self.state.scene_progress(now),
+                self.fullscreen(),
             )
     }
 
@@ -752,14 +759,13 @@ impl App {
         let dock = &mut self.state.dock;
         header.update(
             now,
-            !fullscreen
-                || self.state.appearance.menu_open
+            self.state.appearance.menu_open
                 || active.into_iter().flatten().any(|a| !a.is_playback()),
             reduced,
         );
         dock.update(
             now,
-            !fullscreen || active.into_iter().flatten().any(Action::is_playback),
+            active.into_iter().flatten().any(Action::is_playback),
             reduced,
         );
         let sliding = !reduced && (header.sliding(now) || dock.sliding(now));
@@ -779,8 +785,7 @@ impl App {
         self.last_dock_visibility = visibility;
         let dock_delay = [header.hide_after, dock.hide_after]
             .into_iter()
-            .flatten()
-            .filter(|&deadline| fullscreen && deadline > now)
+            .filter(|&deadline| deadline > now)
             .min()
             .map(|deadline| (deadline - now).as_millis().max(1) as u32);
         let progress_visible = visibility > 0.;
@@ -1329,7 +1334,7 @@ extern "C" fn motion(_: Handle, x: f64, y: f64, _: Handle) {
                 gtk_widget_queue_draw(app.progress);
             }
         }
-        let inside = app.fullscreen() && x >= 0. && x < w as f64 && y >= 0. && y < h as f64;
+        let inside = x >= 0. && x < w as f64 && y >= 0. && y < h as f64;
         let top = inside && y < TITLE_BAR_HEIGHT;
         let bottom = inside && y >= h as f64 - view::FOOTER_HEIGHT;
         let now = Instant::now();
@@ -1705,7 +1710,6 @@ mod style_tests {
     fn edge_timeout_and_interrupted_transition() {
         let start = Instant::now();
         let mut edge = Dock::new(start);
-        edge.reveal(start);
         let deadline = start + std::time::Duration::from_secs(5);
         edge.update(deadline - std::time::Duration::from_millis(1), false, false);
         assert!(edge.open);
@@ -1806,7 +1810,7 @@ mod style_tests {
         state.mode = Mode::Constellation;
         assert_eq!(
             state.frame(now, false).appearance.font,
-            view::LyricFont::Default
+            view::LyricFont::NewYork
         );
         state.mode = Mode::Space;
         assert_eq!(

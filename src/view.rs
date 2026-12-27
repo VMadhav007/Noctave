@@ -534,8 +534,16 @@ impl Geometry {
         self
     }
 
-    pub fn with_header(mut self, visibility: f64, scene: f64) -> Self {
+    pub fn with_header(mut self, visibility: f64, scene: f64, fullscreen: bool) -> Self {
         for (action, rect) in &mut self.controls {
+            if !fullscreen
+                && matches!(
+                    action,
+                    Action::Minimize | Action::Fullscreen | Action::Close
+                )
+            {
+                continue;
+            }
             if *action == Action::Artwork {
                 if scene == 1. {
                     rect.y -= (1. - visibility) * (TITLE_BAR_HEIGHT + 48.);
@@ -1024,7 +1032,6 @@ impl Renderer {
                 10 => c"BBH Hegarty,Inter,Sans",
                 7 => c"DejaVu Sans Mono,monospace",
                 9 => c"Prompt,Inter,DejaVu Sans,Sans Heavy",
-                8 => c"Inter,DejaVu Sans,Sans Bold",
                 6 => c"Prompt,Inter,DejaVu Sans,Sans Heavy",
                 3 => c"Prompt,Inter,DejaVu Sans,Sans Semi-Bold",
                 5 => c"Gloock,DM Serif Display,Georgia,Serif Bold",
@@ -1404,6 +1411,9 @@ impl Renderer {
                     }
                 }
                 self.header(c, g, f);
+                if f.fullscreen {
+                    self.window_controls(c, g, f);
+                }
                 if top < 1. {
                     unsafe {
                         cairo_pop_group_to_source(c.0);
@@ -1411,6 +1421,9 @@ impl Renderer {
                     }
                 }
             });
+        }
+        if !f.fullscreen {
+            self.window_controls(c, g, f);
         }
         self.appearance_menu(c, g, f);
     }
@@ -1751,20 +1764,7 @@ impl Renderer {
                 });
             }
         });
-        for (action, symbol) in [
-            (Action::Open, "open"),
-            (Action::Menu, "settings"),
-            (Action::Minimize, "minimize"),
-            (
-                Action::Fullscreen,
-                if f.fullscreen {
-                    "restore"
-                } else {
-                    "fullscreen"
-                },
-            ),
-            (Action::Close, "close"),
-        ] {
+        for action in [Action::Open, Action::Menu] {
             self.control(c, g, f, action, |_, r| {
                 let active =
                     f.hover == Some(action) || (action == Action::Menu && f.appearance.menu_open);
@@ -1778,7 +1778,7 @@ impl Renderer {
                             c.dot(x + dx, y, 2.4, color);
                         }
                     }
-                    Action::Open => c.path(
+                    _ => c.path(
                         &[
                             (x - 8., 34.),
                             (x - 8., 21.),
@@ -1791,8 +1791,31 @@ impl Renderer {
                         1.6,
                         color,
                     ),
-                    _ => icon(c, symbol, x, 28., color),
                 }
+            });
+        }
+    }
+
+    fn window_controls(&mut self, c: &Canvas, g: &Geometry, f: &Frame<'_>) {
+        for (action, symbol) in [
+            (Action::Minimize, "minimize"),
+            (
+                Action::Fullscreen,
+                if f.fullscreen {
+                    "restore"
+                } else {
+                    "fullscreen"
+                },
+            ),
+            (Action::Close, "close"),
+        ] {
+            self.control(c, g, f, action, |_, rect| {
+                let color = if f.hover == Some(action) {
+                    MUTED
+                } else {
+                    WHITE
+                };
+                icon(c, symbol, rect.mid(), 28., color);
             });
         }
     }
@@ -2439,18 +2462,47 @@ mod player_tests {
     }
 
     #[test]
-    fn fullscreen_edges_hide_independently() {
-        let geometry = |top, bottom| {
-            Geometry::new(1160, 750, false)
-                .with_scene(1.)
-                .with_header(top, 1.)
-                .with_dock(bottom)
-        };
-        for (top, bottom) in [(0., 0.), (0., 1.), (1., 0.), (1., 1.)] {
-            let g = geometry(top, bottom);
-            assert_eq!(g.hit(590., 27.), (top > 0.).then_some(Action::Space));
-            assert_eq!(g.hit(40., 80.), (top > 0.).then_some(Action::Artwork));
-            assert_eq!(g.hit(580., 665.), (bottom > 0.).then_some(Action::Toggle));
+    fn edges_hide_independently() {
+        for fullscreen in [false, true] {
+            for (top, bottom) in [(0., 0.), (0., 1.), (1., 0.), (1., 1.)] {
+                let g = Geometry::new(1160, 750, false)
+                    .with_scene(1.)
+                    .with_header(top, 1., fullscreen)
+                    .with_dock(bottom);
+                assert_eq!(g.hit(590., 27.), (top > 0.).then_some(Action::Space));
+                assert_eq!(g.hit(40., 80.), (top > 0.).then_some(Action::Artwork));
+                assert_eq!(g.hit(580., 665.), (bottom > 0.).then_some(Action::Toggle));
+            }
+        }
+    }
+
+    #[test]
+    fn window_controls_stay_visible_and_clickable_outside_fullscreen() {
+        let state = crate::State::new(false);
+        let mut renderer = Renderer::new();
+        let layout = Geometry::new(740, 540, false);
+        for (fullscreen, top) in [(false, 0.), (false, 0.5), (true, 0.), (true, 1.)] {
+            let mut frame = state.frame(state.clock.anchor, fullscreen);
+            frame.header_visibility = top;
+            let targets = Geometry::new(740, 540, false).with_header(top, 0., fullscreen);
+            let surface = Surface::image(740, 108);
+            surface.draw(|c| renderer.draw_motion(c.0, 740, 540, &frame, MotionLayer::Header));
+            let pixels = unsafe {
+                cairo_surface_flush(surface.0);
+                let data = cairo_image_surface_get_data(surface.0).cast::<u32>();
+                std::slice::from_raw_parts(data, 740 * 108)
+            };
+            for action in [Action::Minimize, Action::Fullscreen, Action::Close] {
+                let rect = layout.rect(action);
+                let visible = !fullscreen || top > 0.;
+                assert_eq!(targets.hit(rect.mid(), 28.), visible.then_some(action));
+                let painted = pixels.as_chunks::<740>().0.iter().any(|row| {
+                    row[rect.x as usize..rect.right() as usize]
+                        .iter()
+                        .any(|&px| px != 0)
+                });
+                assert_eq!(painted, visible, "{action:?}");
+            }
         }
     }
 
