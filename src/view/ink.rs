@@ -323,7 +323,7 @@ impl Renderer {
                         if start >= end || start >= count {
                             break;
                         }
-                        let face = if cue.dark { 5 } else { 2 };
+                        let face = if cue.dark { 5 } else { 15 };
                         let fit = words(start, end).to_lowercase();
                         let style = Type::new(face, 96, color);
                         let width = f64::from(self.layout(&fit, style).w).max(1.);

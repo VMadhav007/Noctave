@@ -320,6 +320,8 @@ pub fn register_lyric_fonts() {
     for file in [
         "assets/BBHHegarty-Regular.ttf",
         "assets/Anton-Regular.ttf",
+        "assets/Prompt-Black.ttf",
+        "assets/PTSerif-Bold.ttf",
         "newyork/NewYork PERSONAL USE.otf",
         "gloock/Gloock-Regular.ttf",
     ] {
@@ -1055,7 +1057,9 @@ impl Renderer {
             let face = match style.face {
                 14 => c"Anton,Impact,BBH Hegarty,Sans",
                 12 => c"Geist,Inter,Segoe UI,Noto Sans,Sans Bold",
-                13 => c"Times New Roman,Liberation Serif,Serif Italic",
+                13 => c"PT Serif,Serif Bold",
+                // Prompt Black has a private family name so other styles keep their system fonts.
+                15 => c"InkPrompt,Sans Heavy",
                 11 => c"Geist,Inter,Noto Sans,Sans",
                 10 => c"BBH Hegarty,Inter,Sans",
                 7 => c"DejaVu Sans Mono,monospace",
@@ -1081,7 +1085,8 @@ impl Renderer {
                 pango_font_description_free(font);
                 pango_layout_set_text(layout, text.as_ptr().cast(), text.len() as i32);
                 pango_layout_set_auto_dir(layout, 0);
-                if (style.px >= 17 && style.face == 2) || matches!(style.face, 5 | 6 | 9 | 11 | 12)
+                if (style.px >= 17 && style.face == 2)
+                    || matches!(style.face, 5 | 6 | 9 | 11 | 12 | 15)
                 {
                     let attrs = pango_attr_list_new();
                     let spacing = match style.face {
