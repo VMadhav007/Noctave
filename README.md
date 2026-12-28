@@ -64,3 +64,16 @@ Close Noctave first.
 - **Fedora** — `sudo dnf remove noctave`
 - **openSUSE** — `sudo zypper remove noctave`
 - **AppImage** — Delete the downloaded AppImage file. For the Arch instructions above, remove `~/.local/bin/noctave`.
+
+### Windows release signing
+
+Before merging into main, configure GitHub Actions secrets `WINDOWS_PFX_BASE64`
+(a base64-encoded, password-protected PFX with a trusted code-signing key)
+and `WINDOWS_PFX_PASSWORD`. Only use an exportable key if your issuer permits
+it. Hardware-backed keys require a different signing integration.
+Protect main and review workflow changes before merging.
+
+Main builds require signing and check installed EXE and DLL signatures.
+Pull requests and other branches build unsigned test installers.
+Use a new Cargo version and update Cargo.lock for a new release.
+Existing release assets are never replaced.

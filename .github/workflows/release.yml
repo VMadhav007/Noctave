@@ -62,17 +62,38 @@ jobs:
           } finally {
             if (!$window.HasExited) { $window.Kill() }
           }
-      - name: Build and test Windows setup
+      - name: Sign Windows release
+        if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+        shell: pwsh
+        env:
+          WINDOWS_PFX_BASE64: ${{ secrets.WINDOWS_PFX_BASE64 }}
+          WINDOWS_PFX_PASSWORD: ${{ secrets.WINDOWS_PFX_PASSWORD }}
+        run: |
+          $payload = Resolve-Path '${{ steps.package.outputs.folder }}'
+          $version = (Select-String '^version = "([^"]+)"' Cargo.toml).Matches[0].Groups[1].Value
+          ./packaging/sign-windows.ps1 -Payload $payload -Version $version
+      - name: Build unsigned test installer
+        if: github.ref != 'refs/heads/main' || github.event_name == 'pull_request'
         shell: pwsh
         run: |
           $payload = Resolve-Path '${{ steps.package.outputs.folder }}'
           $version = (Select-String '^version = "([^"]+)"' Cargo.toml).Matches[0].Groups[1].Value
           & "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe" "/DPayload=$payload" "/DVersion=$version" packaging/windows.iss
           if ($LASTEXITCODE) { throw 'Setup compilation failed' }
+      - name: Test installed Windows files
+        shell: pwsh
+        run: |
           $dir = "$env:LOCALAPPDATA\Programs\Noctave"
           $setup = Start-Process target/dist/Noctave-Setup.exe -ArgumentList '/VERYSILENT','/NORESTART' -Wait -PassThru
           $shortcut = Join-Path ([Environment]::GetFolderPath('Programs')) 'Noctave.lnk'
           if ($setup.ExitCode -or !(Test-Path $shortcut) -or !(Test-Path "$dir\bin\noctave.exe")) { throw 'Install failed' }
+          if ($env:GITHUB_REF -eq 'refs/heads/main' -and $env:GITHUB_EVENT_NAME -ne 'pull_request') {
+            Get-ChildItem $dir -Recurse -File -Include *.exe,*.dll | ForEach-Object {
+              if ((Get-AuthenticodeSignature -LiteralPath $_.FullName).Status -ne 'Valid') {
+                throw "Invalid installed signature on $($_.FullName)"
+              }
+            }
+          }
           $remove = Start-Process "$dir\unins000.exe" -ArgumentList '/VERYSILENT','/NORESTART' -Wait -PassThru
           if ($remove.ExitCode -or (Test-Path $shortcut) -or (Test-Path "$dir\bin\noctave.exe")) { throw 'Uninstall failed' }
       - uses: actions/upload-artifact@v4

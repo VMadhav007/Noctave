@@ -1,4 +1,8 @@
 [Setup]
+#ifdef SignedBuild
+SignTool=noctave
+SignedUninstaller=yes
+#endif
 AppId=Noctave
 AppName=Noctave
 AppVersion={#Version}
