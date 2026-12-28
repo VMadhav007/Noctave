@@ -37,6 +37,17 @@ in PowerShell and compare the hash with `Noctave-Windows-x64.zip.sha256` on the 
 block the app or a GTK library, including in local builds. A matching checksum verifies
 the download but does not establish publisher trust. Leave security protections enabled.
 
+### Windows “Bad Image” errors
+
+Record the full file path and error code from the dialog. Verify the ZIP hash
+as described above and extract the entire archive into a new, empty folder.
+Keep the bundled GTK DLLs alongside the executable. Avoid copying DLLs from
+Git, another MinGW installation or a DLL download site.
+
+If the dialog names a Windows system file, run `sfc /scannow` in an administrator
+terminal. For a Microsoft VC++ runtime file such as `VCRUNTIME140.dll`, repair
+the [x64 redistributable](https://aka.ms/vs/17/release/vc_redist.x64.exe).
+
 ### Build on Windows with one command
 
 [Download the source](https://github.com/VMadhav007/Noctave/archive/refs/heads/main.zip)
@@ -49,7 +60,7 @@ powershell.exe -NoProfile -File .\build-windows.ps1
 
 The script uses WinGet to install MSYS2 if needed, updates the MSYS2 environment
 (including existing packages), installs Rust, GCC, GTK 4 and json-c for UCRT64,
-then builds with the locked dependencies. Accept any installation prompts.
+then builds in a fresh directory and checks the EXE and DLLs for x64 format. Accept any installation prompts.
 If WinGet is unavailable, install [MSYS2](https://www.msys2.org/) first.
 For a custom location, append `-MsysRoot "D:\msys64"` to the command.
 Open `bin\noctave.exe` inside the portable folder printed at the end of the build.

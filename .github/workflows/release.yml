@@ -111,6 +111,10 @@ jobs:
           $setup = Start-Process target/dist/Noctave-Setup.exe -ArgumentList '/VERYSILENT','/NORESTART' -Wait -PassThru
           $shortcut = Join-Path ([Environment]::GetFolderPath('Programs')) 'Noctave.lnk'
           if ($setup.ExitCode -or !(Test-Path $shortcut) -or !(Test-Path "$dir\bin\noctave.exe")) { throw 'Install failed' }
+          $env:Path = "$env:SystemRoot\System32;$env:SystemRoot"
+          $preview = Join-Path $env:RUNNER_TEMP 'installed-preview.png'
+          $app = Start-Process "$dir\bin\noctave.exe" -ArgumentList '--poster','--snapshot','installed-preview.png' -WorkingDirectory $env:RUNNER_TEMP -PassThru -Wait
+          if ($app.ExitCode -or !(Test-Path $preview)) { throw "Installed app failed ($($app.ExitCode))" }
           if ('${{ steps.sign.outputs.signed }}' -eq 'true') {
             Get-ChildItem $dir -Recurse -File -Include *.exe,*.dll | ForEach-Object {
               if ((Get-AuthenticodeSignature -LiteralPath $_.FullName).Status -ne 'Valid') {
@@ -121,7 +125,6 @@ jobs:
           $remove = Start-Process "$dir\unins000.exe" -ArgumentList '/VERYSILENT','/NORESTART' -Wait -PassThru
           if ($remove.ExitCode -or (Test-Path $shortcut) -or (Test-Path "$dir\bin\noctave.exe")) { throw 'Uninstall failed' }
       - uses: actions/upload-artifact@v4
-        if: steps.sign.outputs.signed == 'true' || github.ref != 'refs/heads/main' || github.event_name == 'pull_request'
         with:
           name: windows-installer
           path: target/dist/Noctave-Setup.exe

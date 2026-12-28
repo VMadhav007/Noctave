@@ -3,10 +3,16 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."
 [[ ${MSYSTEM:-} == UCRT64 ]] || { echo "Open an MSYS2 UCRT64 shell first."; exit 1; }
-cargo build --release --locked
+# Keep Git, other MinGW installations and stale Cargo outputs out of the build.
+export PATH="$MINGW_PREFIX/bin:/usr/bin:$(cygpath -u "${SYSTEMROOT:-C:/Windows}")/System32"
+target=x86_64-pc-windows-gnu
+mkdir -p target
+build=$(mktemp -d target/windows-build.XXXXXXXX)
+trap 'rm -rf -- "$build"' EXIT
+cargo build --release --locked --target "$target" --target-dir "$build"
 out=$(mktemp -d target/noctave-windows.XXXXXXXX)
 mkdir -p "$out/bin/assets" "$out/share/glib-2.0/schemas"
-cp target/release/noctave.exe "$out/bin/"
+cp "$build/$target/release/noctave.exe" "$out/bin/"
 cp assets/BBHHegarty* assets/Anton-* "$out/bin/assets/"
 install -Dm644 assets/noctave.png "$out/share/icons/hicolor/256x256/apps/noctave.png"
 cp "$MINGW_PREFIX/share/glib-2.0/schemas/gschemas.compiled" "$out/share/glib-2.0/schemas/"
@@ -22,7 +28,12 @@ done
 queue=("$out/bin/noctave.exe")
 while IFS= read -r -d '' module; do queue+=("$module"); done < <(find "$out" -iname '*.dll' -print0)
 for ((i=0; i<${#queue[@]}; i++)); do
-    imports=$(objdump -p "${queue[i]}" | awk '/DLL Name:/ {print $3}')
+    module=${queue[i]}
+    if ! objdump -f "$module" | grep -E 'file format pei-x86-64[[:space:]]*$' >/dev/null; then
+        echo "Invalid or non-x64 Windows image: $module" >&2
+        exit 1
+    fi
+    imports=$(objdump -p "$module" | awk '/DLL Name:/ {print $3}')
     while read -r dll; do
         if [[ -n "$dll" && -f "$MINGW_PREFIX/bin/$dll" && ! -f "$out/bin/$dll" ]]; then
             cp "$MINGW_PREFIX/bin/$dll" "$out/bin/"
