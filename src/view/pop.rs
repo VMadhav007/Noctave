@@ -86,7 +86,7 @@ impl Renderer {
         let Some((index, line)) = f.timeline.and_then(|t| t.at(f.position)) else {
             return;
         };
-        let beats = line.beats();
+        let beats = line.word_beats();
         let count = beats.partition_point(|b| b.at <= f.position);
         if count == 0 {
             return;
@@ -366,20 +366,20 @@ mod tests {
     fn treatments_follow_the_playback_position() {
         let line = Line::new(0, 3000, "reach the sky".into(), vec![]);
         assert_eq!(
-            composition(0, line.beats(), 2, line.end),
+            composition(0, line.word_beats(), 2, line.end),
             (Treatment::Jumbo, 1)
         );
         assert_eq!(
-            composition(0, line.beats(), 3, line.end),
+            composition(0, line.word_beats(), 3, line.end),
             (Treatment::Inset, 2)
         );
         assert_eq!(
-            composition(1, line.beats(), 3, line.end),
+            composition(1, line.word_beats(), 3, line.end),
             (Treatment::Phrase, 0)
         );
         let pair = Line::new(0, 1000, "all night".into(), vec![]);
         assert_eq!(
-            composition(2, pair.beats(), 2, pair.end),
+            composition(2, pair.word_beats(), 2, pair.end),
             (Treatment::Stack, 0)
         );
     }

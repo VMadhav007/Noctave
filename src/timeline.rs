@@ -75,23 +75,16 @@ impl Line {
         }));
     }
 
-    pub fn beats(&self) -> &[Word] {
-        if !self.words.is_empty() {
-            return &self.words;
-        }
-        self.beats.get_or_init(|| {
-            let mut beats = Vec::new();
-            self.split_beats(0..self.text.len(), self.start, self.end, &mut beats);
-            beats
-        })
-    }
-
     pub fn word_beats(&self) -> &[Word] {
+        // Keep provider timestamps intact. All styles share the same subdivisions
+        // for line-only lyrics and for tags containing multiple words.
         if self.words.is_empty() {
-            return self.beats();
+            return self.beats.get_or_init(|| {
+                let mut beats = Vec::new();
+                self.split_beats(0..self.text.len(), self.start, self.end, &mut beats);
+                beats
+            });
         }
-        // With explicit timing, beats() always borrows words, leaving the cache
-        // available for providers that timestamp whole phrases.
         let split = self.beats.get_or_init(|| {
             let mut beats = Vec::new();
             if self
@@ -131,8 +124,9 @@ pub struct SpaceCue {
 }
 
 impl SpaceCue {
-    fn append_line(cues: &mut Vec<Self>, index: usize, line: &Line, count: u64) {
-        if count == 0 {
+    fn append_line(cues: &mut Vec<Self>, index: usize, line: &Line) {
+        let words = line.word_beats();
+        if words.is_empty() {
             return;
         }
         let first = cues.len();
@@ -179,31 +173,15 @@ impl SpaceCue {
                 beats: Vec::new(),
             });
         };
-        if line.words.is_empty() {
-            let span = line.end.saturating_sub(line.start);
-            let time = |i: u64| {
-                line.start + (u128::from(span) * u128::from(i)).div_ceil(u128::from(count)) as u64
+        for (i, word) in words.iter().enumerate() {
+            // An onset without a duration lasts until the next cue.
+            let next = words.get(i + 1).map_or(line.end, |next| next.at);
+            let end = if word.end > word.at {
+                word.end.min(next)
+            } else {
+                next
             };
-            for (i, text) in line.text.split_whitespace().enumerate() {
-                let start = text.as_ptr() as usize - line.text.as_ptr() as usize;
-                append(
-                    time(i as u64),
-                    time(i as u64 + 1),
-                    start..start + text.len(),
-                );
-            }
-        } else {
-            for (i, word) in line.words.iter().enumerate() {
-                // A provider may send just an onset. Keep that word visible
-                // through the next cue instead of creating an empty interval.
-                let next = line.words.get(i + 1).map_or(line.end, |next| next.at);
-                let end = if word.end > word.at {
-                    word.end.min(next)
-                } else {
-                    next
-                };
-                append(word.at, end, word.bytes.clone());
-            }
+            append(word.at, end, word.bytes.clone());
         }
         // Attach a stranded pickup to the preceding burst, without pulling
         // a long sustained word into that burst.
@@ -281,7 +259,7 @@ impl AuraToken {
                     valid.push((at as f64, end as f64, text.to_owned()));
                 }
             };
-            for word in line.beats() {
+            for word in line.word_beats() {
                 push(word.at, word.end, &line.text[word.bytes.clone()]);
             }
             let mut j = 0;
@@ -436,12 +414,7 @@ impl Timeline {
             let lines = &self.lines;
             let mut space_cues = Vec::new();
             for (index, line) in lines.iter().enumerate() {
-                let count = if line.words.is_empty() {
-                    line.text.split_whitespace().count()
-                } else {
-                    line.words.len()
-                };
-                SpaceCue::append_line(&mut space_cues, index, line, count as u64);
+                SpaceCue::append_line(&mut space_cues, index, line);
                 // Overlapping provider lines hand off at the later line's start.
                 if let Some(next) = lines.get(index + 1) {
                     while space_cues.last().is_some_and(|cue| cue.at >= next.start) {
@@ -568,10 +541,47 @@ impl Timeline {
                 lines.push(Line::new(start, end, text, words));
             }
         }
+        Self::estimate_long_lines(&mut lines);
         lines
             .iter()
             .any(|line| !line.text.is_empty())
             .then(|| Self::new(lines, duration))
+    }
+
+    // A line timestamp can run all the way to the next verse or track end.
+    // For clear outliers, use the song's typical pace and hold the last word.
+    fn estimate_long_lines(lines: &mut [Line]) {
+        let mut pace: Vec<_> = lines
+            .iter()
+            .filter_map(|line| {
+                let count = line.text.split_whitespace().count() as u64;
+                (count >= 2 && line.words.is_empty()).then(|| (line.end - line.start) / count)
+            })
+            .collect();
+        if pace.len() < 3 {
+            return;
+        }
+        let middle = pace.len() / 2;
+        let typical = (*pace.select_nth_unstable(middle).1).max(1);
+        for line in lines {
+            let span = line.end - line.start;
+            if !line.words.is_empty() || span < 6000 {
+                continue;
+            }
+            let count = line.text.split_whitespace().count() as u64;
+            if count < 2 || span / count <= typical.saturating_mul(2).max(1000) {
+                continue;
+            }
+            let mut beats = Vec::new();
+            line.split_beats(
+                0..line.text.len(),
+                line.start,
+                line.start + typical * count,
+                &mut beats,
+            );
+            beats.last_mut().unwrap().end = line.end;
+            line.beats = beats.into();
+        }
     }
 
     pub fn demo() -> Self {
@@ -631,6 +641,7 @@ fn word_tags(text: &str) -> (&str, Vec<(i64, &str)>) {
 
 #[derive(Clone, Copy)]
 pub struct Clock {
+    pub correction: i64,
     pub anchor: Instant,
     pub position: u64,
     pub rate: f64,
@@ -638,10 +649,31 @@ pub struct Clock {
 }
 
 impl Clock {
+    // Start at the previous projection and converge to the player over
+    // 500 ms of media time. Corrections are always smaller than 100 ms.
+    const SETTLE: f64 = 500.;
+
+    fn elapsed(self, now: Instant) -> f64 {
+        now.saturating_duration_since(self.anchor).as_secs_f64() * self.rate * 1000.
+    }
+
+    pub fn delay_ms(self, now: Instant, distance: u64) -> u32 {
+        // Invert the same ramp so a sleeping style wakes on the corrected beat.
+        let target = self.at(now).saturating_add(distance) as f64 - self.position as f64;
+        let correction = self.correction as f64;
+        let elapsed = if target < Self::SETTLE {
+            (target - correction) / (1. - correction / Self::SETTLE)
+        } else {
+            target
+        };
+        ((elapsed - self.elapsed(now)) / self.rate).ceil() as u32
+    }
+
     pub fn at(self, now: Instant) -> u64 {
-        let offset =
-            (now.saturating_duration_since(self.anchor).as_secs_f64() * self.rate * 1000.) as u64;
-        let position = self.position.saturating_add(offset);
+        let elapsed = self.elapsed(now);
+        let remaining = (1. - elapsed / Self::SETTLE).max(0.);
+        let offset = (elapsed + self.correction as f64 * remaining).floor() as i64;
+        let position = self.position.saturating_add_signed(offset);
         if self.duration == 0 {
             position
         } else {
@@ -745,9 +777,49 @@ mod tests {
     }
 
     #[test]
+    fn instrumental_gaps_hold_the_last_word_without_moving_explicit_cues() {
+        let timeline = Timeline::parse(
+            "[00:00]one two three four\n[00:02]five six\n[00:03]hold on\n[00:18]<00:18>stay <00:27>here",
+            Some(30000),
+        ).unwrap();
+        let beats = timeline.lines[2].word_beats();
+        assert_eq!((beats[1].at, beats[1].end), (3500, 18000));
+        assert_eq!(timeline.lines[3].word_beats()[1].at, 27000);
+        assert_eq!(timeline.space_cues()[7].at, 3500);
+    }
+
+    #[test]
+    fn corrections_are_monotonic_and_deadlines_follow_playback_speed() {
+        let anchor = Instant::now();
+        for correction in [-80, 80] {
+            for rate in [0.5, 1., 1.25, 2.] {
+                let clock = Clock {
+                    anchor,
+                    position: 2000,
+                    rate,
+                    duration: 5000,
+                    correction,
+                };
+                let at = |ms| anchor + Duration::from_millis(ms);
+                assert_eq!(clock.at(anchor), 2000u64.saturating_add_signed(correction));
+                for ms in 0..1100 {
+                    assert!(clock.at(at(ms)) <= clock.at(at(ms + 1)));
+                }
+                for target in [2200, 2500, 2800] {
+                    let delay = clock.delay_ms(at(20), target - clock.at(at(20))) as u64;
+                    assert!(clock.at(at(20 + delay)) >= target);
+                    assert!(clock.at(at(19 + delay)) < target);
+                }
+                assert_eq!(clock.at(at(1000)), 2000 + (1000. * rate) as u64);
+            }
+        }
+    }
+
+    #[test]
     fn clock_pauses_and_clamps_at_end() {
         let anchor = Instant::now();
         let clock = Clock {
+            correction: 0,
             anchor,
             position: 400,
             rate: 1.25,

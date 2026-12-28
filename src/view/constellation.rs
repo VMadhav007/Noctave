@@ -324,6 +324,6 @@ mod tests {
             [(0, "Lève"), (450, "les"), (900, "yeux")]
         );
         assert!(std::ptr::eq(beats, line.word_beats()));
-        assert_eq!(line.beats().len(), 2);
+        assert_eq!(line.words.len(), 2);
     }
 }

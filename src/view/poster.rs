@@ -180,7 +180,7 @@ impl Renderer {
         let Some((_, line)) = f.timeline.and_then(|t| t.at(f.position)) else {
             return;
         };
-        let all = line.beats();
+        let all = line.word_beats();
         let count = all.partition_point(|b| b.at <= f.position);
         if count == 0 {
             return;

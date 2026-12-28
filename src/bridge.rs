@@ -19,7 +19,6 @@ use std::time::Duration;
 const MAX_REPLY: usize = 1024 * 1024;
 
 pub struct Playback {
-    pub event: String,
     pub key: String,
     pub player: String,
     pub track: String,

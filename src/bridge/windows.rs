@@ -89,13 +89,13 @@ impl Bus {
                 }
             }
         }
+        let anchor = Instant::now();
         let artwork = if props.Thumbnail().is_ok() {
             format!("session:{key}")
         } else {
             String::new()
         };
         Some(Playback {
-            event: key.clone(),
             track: key.clone(),
             key,
             source: player.split('!').next().unwrap_or(&player).to_owned(),
@@ -106,7 +106,8 @@ impl Bus {
             artwork,
             playing,
             clock: Clock {
-                anchor: Instant::now(),
+                correction: 0,
+                anchor,
                 position,
                 duration,
                 rate,

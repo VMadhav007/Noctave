@@ -164,6 +164,7 @@ impl Bus {
     fn state(&self, name: &str) -> Option<Playback> {
         let dest = CString::new(name).ok()?;
         let args = unsafe { g_variant_new(c"(s)".as_ptr(), PLAYER.as_ptr()) };
+        let sent = Instant::now();
         let props = self
             .call(
                 &dest,
@@ -174,6 +175,7 @@ impl Bus {
                 c"(a{sv})",
             )?
             .child(0);
+        let anchor = sent + sent.elapsed() / 2;
         let meta = props.get(c"Metadata", c"a{sv}")?;
         let title = meta.string(c"xesam:title");
         if title.is_empty() {
@@ -208,7 +210,6 @@ impl Bus {
         let key = format!("{name}\0{track}\0{title}\0{artist}\0{album}");
         let control = props.flag(c"CanControl");
         Some(Playback {
-            event: key.clone(),
             key,
             player: name.into(),
             seek: control && props.flag(c"CanSeek") && !track.is_empty() && duration > 0,
@@ -234,7 +235,8 @@ impl Bus {
             artwork: meta.string(c"mpris:artUrl"),
             playing,
             clock: Clock {
-                anchor: Instant::now(),
+                correction: 0,
+                anchor,
                 position,
                 duration,
                 rate: if playing { rate } else { 0. },

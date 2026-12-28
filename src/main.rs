@@ -116,6 +116,7 @@ struct State {
 impl State {
     fn new(reduced: bool) -> Self {
         let clock = Clock {
+            correction: 0,
             anchor: Instant::now(),
             position: 0,
             rate: 0.,
@@ -179,6 +180,7 @@ impl State {
             .map(|p| p.key.clone());
         if !self.live() {
             self.clock = Clock {
+                correction: 0,
                 anchor: Instant::now(),
                 position: 0,
                 rate: 0.,
@@ -236,6 +238,7 @@ impl State {
                     self.artwork = None;
                     self.online = None;
                     self.clock.rate = 0.;
+                    self.clock.correction = 0;
                     self.clock.position = 0;
                     self.clock.duration = 0;
                     self.message = "Waiting for playback";
@@ -313,29 +316,27 @@ impl State {
             });
         let mut reported = playback.clock;
         let projected = self.position(reported.anchor);
-        let aura = self.mode == Mode::Aura;
-        if aura
-            && !changed
+        let drift = projected.abs_diff(reported.position);
+        let continuous = !changed
             && reported.rate > 0.
             && self.clock.rate == reported.rate
-            && self
-                .playback
-                .as_ref()
-                .is_some_and(|old| old.event == playback.event)
-            && projected.abs_diff(reported.position) < 100
-        {
-            reported.position =
-                (projected as f64 * 0.75 + reported.position as f64 * 0.25).round() as u64;
-        }
-        // Ignore small sampling jitter. Apply rate changes and seeks at once.
-        let resync = (aura && projected != reported.position)
-            || changed
-            || (reported.rate == 0. && projected != reported.position)
-            || self.clock.rate != reported.rate
-            || self.clock.duration != reported.duration
-            || projected.abs_diff(reported.position) > 16;
+            && self.clock.duration == reported.duration;
+        // Ignore sub-frame jitter. Ease small corrections without replaying a
+        // word, but apply seeks, track changes and transport changes immediately.
+        let resync = if continuous {
+            if drift > 16 && drift < 100 {
+                reported.correction =
+                    (i128::from(projected) - i128::from(reported.position)) as i64;
+            }
+            drift > 16
+        } else {
+            changed
+                || self.clock.rate != reported.rate
+                || self.clock.duration != reported.duration
+                || drift != 0
+        };
         if resync {
-            if changed || projected.abs_diff(reported.position) > 240 {
+            if changed || drift >= 100 {
                 self.snap_position = Some(reported.position);
             }
             self.clock = reported;
@@ -604,7 +605,7 @@ impl State {
             let cue = timeline.at(position);
             return Some(LyricVisual {
                 index: cue.map_or(usize::MAX, |(i, _)| i),
-                word: cue.map(|(_, line)| line.beats().partition_point(|b| b.at <= position)),
+                word: cue.map(|(_, line)| line.word_beats().partition_point(|b| b.at <= position)),
                 line_motion: (!self.reduced).then_some(position / self.mode.frame_ms()),
             });
         }
@@ -622,7 +623,7 @@ impl State {
         }
         if matches!(self.mode, Mode::Poster | Mode::Pop) {
             let (index, line) = timeline.at(position)?;
-            let beats = line.beats();
+            let beats = line.word_beats();
             let count = beats.partition_point(|beat| beat.at <= position);
             let moving = !self.reduced && count > 0 && {
                 let elapsed = position - beats[count - 1].at;
@@ -696,11 +697,7 @@ impl State {
             }
             if let Some((_, line)) = timeline.at(position) {
                 delay = delay.min(line.end - position);
-                let beats = if matches!(self.mode, Mode::Ink | Mode::Pulse) {
-                    line.word_beats()
-                } else {
-                    line.beats()
-                };
+                let beats = line.word_beats();
                 let word = beats.partition_point(|word| word.at <= position);
                 if let Some(next) = beats.get(word) {
                     delay = delay.min(next.at - position);
@@ -719,7 +716,7 @@ impl State {
         if self.clock.duration > position {
             delay = delay.min(self.clock.duration - position);
         }
-        let delay = (delay as f64 / self.clock.rate).ceil() as u32;
+        let delay = self.clock.delay_ms(now, delay);
         Some(delay.max(1))
     }
 }
@@ -923,8 +920,8 @@ impl App {
             .flatten()
             .min();
         if let Some(delay) = delay.filter(|_| self.visible) {
-            // Group tightly spaced cues into one update at display cadence.
-            self.timer = unsafe { g_timeout_add(delay.max(16), redraw, ptr::null_mut()) };
+            // GTK coalesces paints. Keep the timer aligned to the actual cue.
+            self.timer = unsafe { g_timeout_add(delay.max(1), redraw, ptr::null_mut()) };
         }
     }
 
@@ -1766,6 +1763,38 @@ mod style_tests {
     use crate::timeline::Line;
 
     #[test]
+    fn every_lyric_style_tracks_the_same_phrase_and_seek_boundaries() {
+        let mut state = State::new(true);
+        state.online = Timeline::parse("[00:00]<00:00>one two <00:01>three", Some(2000));
+        state.clock.duration = 2000;
+        state.clock.rate = 1.25;
+        let base = state.clock.anchor;
+        let at = |ms| base + std::time::Duration::from_millis(ms);
+        for mode in [
+            Mode::Poster,
+            Mode::Constellation,
+            Mode::Space,
+            Mode::Pop,
+            Mode::Orbit,
+            Mode::Aura,
+            Mode::Ink,
+            Mode::Pulse,
+        ] {
+            state.show_scene(mode, base);
+            assert_eq!(state.next_redraw(at(396), false), Some(4));
+            for (ms, expected) in [(399, 1), (400, 2), (800, 3), (400, 2), (0, 1)] {
+                let cue = state.lyric_visual(at(ms)).unwrap();
+                assert_eq!(
+                    cue.word.unwrap_or(cue.index),
+                    expected,
+                    "style {} at {ms}",
+                    mode.tab_index()
+                );
+            }
+        }
+    }
+
+    #[test]
     fn tab_switch_continues_from_current_pill_position() {
         let mut state = State::new(false);
         let start = state.clock.anchor;
@@ -1984,7 +2013,7 @@ mod style_tests {
         let mut state = State::new(false);
         state.mode = Mode::Poster;
         let line = Line::new(100, 2100, "夜  sky".into(), vec![]);
-        assert_eq!(&line.text[line.beats()[1].bytes.clone()], "sky");
+        assert_eq!(&line.text[line.word_beats()[1].bytes.clone()], "sky");
         state.online = Some(Timeline::new(vec![line], 3000));
         state.clock.rate = 1.;
         state.clock.duration = 3000;

@@ -196,7 +196,7 @@ impl Renderer {
             let Some((line_index, line)) = f.timeline.and_then(|tl| tl.at(f.position)) else {
                 return;
             };
-            let beats = line.beats();
+            let beats = line.word_beats();
             let count = beats.partition_point(|b| b.at <= f.position);
             if count == 0 {
                 return;
