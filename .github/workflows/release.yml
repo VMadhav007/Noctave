@@ -75,11 +75,27 @@ jobs:
           $payload = Resolve-Path '${{ steps.package.outputs.folder }}'
           $version = (Select-String '^version = "([^"]+)"' Cargo.toml).Matches[0].Groups[1].Value
           if (!$env:WINDOWS_PFX_BASE64 -and !$env:WINDOWS_PFX_PASSWORD) {
-            Write-Warning 'No signing credentials configured. Testing locally on the runner only.'
+            Write-Warning 'No signing credentials configured. Only the portable ZIP will be distributed.'
             exit 0
           }
           ./packaging/sign-windows.ps1 -Payload $payload -Version $version
           'signed=true' >> $env:GITHUB_OUTPUT
+      - name: Archive and test the portable distribution
+        shell: pwsh
+        run: |
+          $payload = Resolve-Path '${{ steps.package.outputs.folder }}'
+          $zip = Join-Path $PWD 'Noctave-Windows-x64.zip'
+          [IO.Compression.ZipFile]::CreateFromDirectory($payload.Path, $zip)
+          $dest = Join-Path $env:RUNNER_TEMP 'Portable Noctave'
+          [IO.Compression.ZipFile]::ExtractToDirectory($zip, $dest)
+          $env:Path = "$env:SystemRoot\System32;$env:SystemRoot"
+          $test = Start-Process "$dest\bin\noctave.exe" -WorkingDirectory $dest -ArgumentList '--poster','--snapshot','portable.png' -Wait -PassThru
+          if ($test.ExitCode -or !(Test-Path "$dest\portable.png")) { throw 'Extracted ZIP failed startup' }
+      - uses: actions/upload-artifact@v4
+        with:
+          name: windows-portable
+          path: Noctave-Windows-x64.zip
+          if-no-files-found: error
       - name: Build unsigned test installer
         if: steps.sign.outputs.signed != 'true'
         shell: pwsh
@@ -137,3 +153,41 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: bash packaging/publish.sh
+
+  publish-portable:
+    needs: [publish, windows]
+    if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    concurrency: noctave-portable
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/download-artifact@v4
+        with:
+          name: windows-portable
+          path: dist
+      - name: Add portable ZIP without replacing existing assets
+        env:
+          GH_TOKEN: ${{ github.token }}
+          SIGNED: ${{ needs.windows.outputs.signed }}
+        run: |
+          tag="v$(awk -F'"' '/^version = /{print $2;exit}' Cargo.toml)"
+          git diff --exit-code "$tag" HEAD -- src assets Cargo.toml Cargo.lock build.rs packaging/icon.rc packaging/windows.sh
+          names=$(gh release view "$tag" --json assets --jq '.assets[].name')
+          cd dist
+          zip=Noctave-Windows-x64.zip
+          if grep -Fxq "$zip" <<< "$names"; then exit 0; fi
+          label="Windows portable x64 (unsigned)"
+          if [[ $SIGNED == true ]]; then label="Windows portable x64 (signed)"; fi
+          sha256sum "$zip" > "$zip.sha256"
+          if grep -Fxq "$zip.sha256" <<< "$names"; then
+            gh release download "$tag" -p "$zip.sha256" -D previous
+            cmp "$zip.sha256" "previous/$zip.sha256"
+          else
+            gh release upload "$tag" "$zip.sha256"
+          fi
+          gh release upload "$tag" "$zip#$label"

@@ -10,12 +10,42 @@ Download **one file** for your 64-bit Intel or AMD computer. No GitHub account o
 
 | System | Download | Install |
 | --- | --- | --- |
-| Windows 10 (1809+) or 11 | [Noctave-Setup.exe](https://github.com/VMadhav007/Noctave/releases/latest/download/Noctave-Setup.exe) | Double-click the installer, then open Noctave from Start. |
+| Windows 10 (1809+) or 11 | [Noctave-Windows-x64.zip](https://github.com/VMadhav007/Noctave/releases/latest/download/Noctave-Windows-x64.zip) | Choose **Extract All**, then open `bin\noctave.exe`. |
 | Ubuntu 24.04+ / Debian 13+ | [Noctave-amd64.deb](https://github.com/VMadhav007/Noctave/releases/latest/download/Noctave-amd64.deb) | Open with your software installer and click **Install**. |
 | Fedora / openSUSE Tumbleweed | [Noctave-x86_64.rpm](https://github.com/VMadhav007/Noctave/releases/latest/download/Noctave-x86_64.rpm) | Open with your software installer and click **Install**. |
 | [Arch Linux and Manjaro](#arch-linux-and-manjaro) · Other Linux | [Noctave-x86_64.AppImage](https://github.com/VMadhav007/Noctave/releases/latest/download/Noctave-x86_64.AppImage) | In **Properties → Permissions**, allow execution, then double-click. |
 
 Linux builds target glibc 2.39+. The AppImage uses your system’s GTK 4 and curl. If FUSE is unavailable, run `./Noctave-x86_64.AppImage --appimage-extract-and-run` from the download folder.
+
+### Windows portable
+
+Keep the extracted folders together. To update, extract the new ZIP into a fresh folder.
+To remove a portable copy, close Noctave and delete that folder. An installer may also
+be available on the [release page](https://github.com/VMadhav007/Noctave/releases).
+
+To check the download, run `Get-FileHash .\Noctave-Windows-x64.zip -Algorithm SHA256`
+in PowerShell and compare the hash with `Noctave-Windows-x64.zip.sha256` on the same release.
+
+**Windows security** — The ZIP may contain unsigned binaries. Smart App Control can
+block the app or a GTK library, including in local builds. A matching checksum verifies
+the download but does not establish publisher trust. Leave security protections enabled.
+
+### Build on Windows with one command
+
+[Download the source](https://github.com/VMadhav007/Noctave/archive/refs/heads/main.zip)
+and extract it, or clone the repository. Open PowerShell in the folder containing
+`Cargo.toml` and run the following command.
+
+```powershell
+powershell.exe -NoProfile -File .\build-windows.ps1
+```
+
+The script uses WinGet to install MSYS2 if needed, updates the MSYS2 environment
+(including existing packages), installs Rust, GCC, GTK 4 and json-c for UCRT64,
+then builds with the locked dependencies. Accept any installation prompts.
+If WinGet is unavailable, install [MSYS2](https://www.msys2.org/) first.
+For a custom location, append `-MsysRoot "D:\msys64"` to the command.
+Open `bin\noctave.exe` inside the portable folder printed at the end of the build.
 
 ### Arch Linux and Manjaro
 
@@ -59,7 +89,7 @@ Move the pointer to the top to choose Cover, Poster, Constellation, Space, Pop, 
 
 Close Noctave first.
 
-- **Windows** — Open **Settings → Apps**, select **Noctave**, then **Uninstall**.
+- **Windows installer** — Open **Settings → Apps**, select **Noctave**, then **Uninstall**.
 - **Ubuntu / Debian** — `sudo apt remove noctave`
 - **Fedora** — `sudo dnf remove noctave`
 - **openSUSE** — `sudo zypper remove noctave`
@@ -73,8 +103,9 @@ and `WINDOWS_PFX_PASSWORD`. Only use an exportable key if your issuer permits
 it. Hardware-backed keys require a different signing integration.
 Protect main and review workflow changes before merging.
 
-Main verifies installed EXE and DLL signatures before distributing Windows builds.
-With both secrets absent, main tests an unsigned installer and discards it.
+Main verifies installed EXE and DLL signatures before distributing signed Windows installers.
+With both secrets absent, main distributes the unsigned portable ZIP only.
+The ZIP has a separate SHA256 file and is published after the Linux release.
 If signing fails, the Windows job fails but Linux can still publish.
 Retrying the same commit can add a signed installer and its own checksum.
 Pull requests and other branches build unsigned test installers.
