@@ -59,55 +59,62 @@ Compare the result with the [installer checksum](https://github.com/VMadhav007/N
 
 ## Linux
 
-Copy **one command** for your distribution into a terminal. It downloads and installs the latest release. Close Noctave and repeat the command to update.
-
-You need x86-64 Linux with glibc 2.39 or newer and `curl`. On Ubuntu, Debian, Fedora and openSUSE, launch **Noctave** from the applications menu or run `noctave`.
+These builds require glibc 2.39 or newer. Open a terminal in the folder containing your download. For DEB and RPM packages, start **Noctave** from the applications menu or run `noctave`. To update, repeat the install command with the newer package.
 
 ### Ubuntu and Debian
 
+[Download Noctave-amd64.deb](https://github.com/VMadhav007/Noctave/releases/download/v0.1.5/Noctave-amd64.deb) and install it with the following command.
+
 ```bash
-pkg=$(mktemp --suffix=.deb) && curl -fL https://github.com/VMadhav007/Noctave/releases/latest/download/Noctave-amd64.deb -o "$pkg" && sudo apt install "$pkg" && rm -f "$pkg"
+sudo apt install ./Noctave-amd64.deb
 ```
 
 **Uninstall** with `sudo apt remove noctave`.
 
 ### Fedora
 
+[Download Noctave-x86_64.rpm](https://github.com/VMadhav007/Noctave/releases/download/v0.1.5/Noctave-x86_64.rpm) and install it with the following command.
+
 ```bash
-pkg=$(mktemp --suffix=.rpm) && curl -fL https://github.com/VMadhav007/Noctave/releases/latest/download/Noctave-x86_64.rpm -o "$pkg" && sudo dnf install "$pkg" && rm -f "$pkg"
+sudo dnf install ./Noctave-x86_64.rpm
 ```
 
 **Uninstall** with `sudo dnf remove noctave`.
 
 ### openSUSE Tumbleweed
 
+[Download Noctave-x86_64.rpm](https://github.com/VMadhav007/Noctave/releases/download/v0.1.5/Noctave-x86_64.rpm) and install it with the following command.
+
 ```bash
-pkg=$(mktemp --suffix=.rpm) && curl -fL https://github.com/VMadhav007/Noctave/releases/latest/download/Noctave-x86_64.rpm -o "$pkg" && sudo zypper install "$pkg" && rm -f "$pkg"
+sudo zypper install ./Noctave-x86_64.rpm
 ```
 
 **Uninstall** with `sudo zypper remove noctave`.
 
 ### Arch Linux and Manjaro
 
-This installs missing dependencies with Pacman and saves the AppImage for your account.
+Download the [AppImage](https://github.com/VMadhav007/Noctave/releases/download/v0.1.5/Noctave-x86_64.AppImage). The first command below updates Arch or Manjaro and installs the required packages. The next two install and launch Noctave for your user account.
 
 ```bash
-sudo pacman -S --needed gtk4 curl fuse2 && pkg=$(mktemp) && curl -fL https://github.com/VMadhav007/Noctave/releases/latest/download/Noctave-x86_64.AppImage -o "$pkg" && install -Dm755 "$pkg" "$HOME/.local/bin/noctave" && rm -f "$pkg"
+sudo pacman -Syu --needed gtk4 curl fuse2
+install -Dm755 ./Noctave-x86_64.AppImage "$HOME/.local/bin/noctave"
+"$HOME/.local/bin/noctave"
 ```
 
-**Launch** with `~/.local/bin/noctave`. **Remove** with `rm ~/.local/bin/noctave`.
+**Update** by repeating the `install` command with the new AppImage. **Remove** by deleting `~/.local/bin/noctave` and any downloaded copy.
 
 ### Other Linux distributions
 
-Install GTK 4 and curl with your package manager first.
+Install GTK 4 and curl through your distribution’s package manager. Download the [AppImage](https://github.com/VMadhav007/Noctave/releases/download/v0.1.5/Noctave-x86_64.AppImage) into a folder you want to keep, then run it there.
 
 ```bash
-pkg=$(mktemp) && curl -fL https://github.com/VMadhav007/Noctave/releases/latest/download/Noctave-x86_64.AppImage -o "$pkg" && install -Dm755 "$pkg" "$HOME/.local/bin/noctave" && rm -f "$pkg"
+chmod +x ./Noctave-x86_64.AppImage
+./Noctave-x86_64.AppImage
 ```
 
-**Launch** with `~/.local/bin/noctave`. **Remove** with `rm ~/.local/bin/noctave`.
+If FUSE is unavailable, use `./Noctave-x86_64.AppImage --appimage-extract-and-run`.
 
-If FUSE is unavailable, launch with `~/.local/bin/noctave --appimage-extract-and-run`.
+**Update** by replacing the file and making it executable again. **Remove** by deleting the AppImage.
 
 ## Playback
 
