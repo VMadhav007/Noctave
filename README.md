@@ -1,85 +1,120 @@
 # Noctave
 
-Follow synchronized lyrics and control your desktop music player from one window on Linux and Windows.
+Follow synchronized lyrics, change the look of each line, and control your desktop music player on Windows and Linux.
 
-**New in [v0.1.4](https://github.com/VMadhav007/Noctave/releases/tag/v0.1.4)** — Spotify seeking on Linux now supports unsigned track lengths. This release also includes Ink and Pulse, a rounded launcher icon, a larger seek handle, and keyboard shortcuts for changing tracks and returning to the start.
+**[Download for Windows (.exe)](https://github.com/VMadhav007/Noctave/releases/download/v0.1.5/Noctave-Setup.exe)** · [Linux downloads](#linux) · [Launch film](https://github.com/VMadhav007/Noctave/releases/download/v0.1.5/Noctave-Launch.mp4) · [Playback](#playback) · [Nine lyric styles](#lyric-styles)
+
+[![Download the Noctave launch film featuring Afterglow](launch/github/social-preview.jpg)](https://github.com/VMadhav007/Noctave/releases/download/v0.1.5/Noctave-Launch.mp4)
+
+[Download the launch film](https://github.com/VMadhav007/Noctave/releases/download/v0.1.5/Noctave-Launch.mp4) · MP4, 39 MB
 
 ## Install
 
-Download **one file** for your 64-bit Intel or AMD computer. No GitHub account or source code needed.
+Choose one download for an **Intel or AMD 64-bit** computer. Each guide includes removal instructions. Close Noctave before updating or uninstalling.
 
-| System | Download | Install |
+| System | Direct download · v0.1.5 | Guide |
 | --- | --- | --- |
-| Windows 10 (1809+) or 11 | [Noctave-Windows-x64.zip](https://github.com/VMadhav007/Noctave/releases/latest/download/Noctave-Windows-x64.zip) | Choose **Extract All**, then open `bin\noctave.exe`. |
-| Ubuntu 24.04+ / Debian 13+ | [Noctave-amd64.deb](https://github.com/VMadhav007/Noctave/releases/latest/download/Noctave-amd64.deb) | Open with your software installer and click **Install**. |
-| Fedora / openSUSE Tumbleweed | [Noctave-x86_64.rpm](https://github.com/VMadhav007/Noctave/releases/latest/download/Noctave-x86_64.rpm) | Open with your software installer and click **Install**. |
-| [Arch Linux and Manjaro](#arch-linux-and-manjaro) · Other Linux | [Noctave-x86_64.AppImage](https://github.com/VMadhav007/Noctave/releases/latest/download/Noctave-x86_64.AppImage) | In **Properties → Permissions**, allow execution, then double-click. |
+| Windows 10 (1809+) and 11 | [Installer (.exe)](https://github.com/VMadhav007/Noctave/releases/download/v0.1.5/Noctave-Setup.exe) · [Portable (.zip)](https://github.com/VMadhav007/Noctave/releases/download/v0.1.5/Noctave-Windows-x64.zip) | [Windows](#windows) |
+| Ubuntu 24.04+ and Debian 13+ | [DEB](https://github.com/VMadhav007/Noctave/releases/download/v0.1.5/Noctave-amd64.deb) | [APT](#ubuntu-and-debian) |
+| Fedora | [RPM](https://github.com/VMadhav007/Noctave/releases/download/v0.1.5/Noctave-x86_64.rpm) | [DNF](#fedora) |
+| openSUSE Tumbleweed | [RPM](https://github.com/VMadhav007/Noctave/releases/download/v0.1.5/Noctave-x86_64.rpm) | [Zypper](#opensuse-tumbleweed) |
+| Arch Linux and Manjaro | [AppImage](https://github.com/VMadhav007/Noctave/releases/download/v0.1.5/Noctave-x86_64.AppImage) | [Arch and Manjaro](#arch-linux-and-manjaro) |
+| Other Linux distributions | [AppImage](https://github.com/VMadhav007/Noctave/releases/download/v0.1.5/Noctave-x86_64.AppImage) | [AppImage](#other-linux-distributions) |
 
-Linux builds target glibc 2.39+. The AppImage uses your system’s GTK 4 and curl. If FUSE is unavailable, run `./Noctave-x86_64.AppImage --appimage-extract-and-run` from the download folder.
+[All releases](https://github.com/VMadhav007/Noctave/releases) · [Linux checksums](https://github.com/VMadhav007/Noctave/releases/download/v0.1.5/SHA256SUMS) · [Build on Windows](#build-on-windows-with-one-command)
 
-### Microsoft Store for Windows
+## Windows
 
-Store publication is pending. Once certified, the Microsoft Store web installer will
-download the Store-signed package. Until then the portable Windows build below may
-be blocked by Smart App Control. The MSIX workflow is for maintainers preparing a
-submission. Its output is unsigned and is not a public installer.
+> [!IMPORTANT]
+> Both Windows downloads are unsigned. Windows Security may block Noctave or a bundled DLL. Keep security protections enabled. See [Windows troubleshooting](#windows-troubleshooting) if this happens.
+
+### Windows installer
+
+1. Download [Noctave-Setup.exe](https://github.com/VMadhav007/Noctave/releases/download/v0.1.5/Noctave-Setup.exe) and run it.
+2. Follow the setup wizard. The default location is `%LOCALAPPDATA%\Programs\Noctave`.
+3. Open **Noctave** from the Start menu.
+
+**Update** by running the newer installer in the same location. **Uninstall** from **Settings → Apps → Installed apps** (Windows 11) or **Apps & features** (Windows 10). Select **Noctave → Uninstall**.
 
 ### Windows portable
 
-Keep the extracted folders together. To update, extract the new ZIP into a fresh folder.
-To remove a portable copy, close Noctave and delete that folder. An installer may also
-be available on the [release page](https://github.com/VMadhav007/Noctave/releases).
+1. Download [Noctave-Windows-x64.zip](https://github.com/VMadhav007/Noctave/releases/download/v0.1.5/Noctave-Windows-x64.zip).
+2. Right-click the ZIP, choose **Extract All**, and select a new folder.
+3. Open `bin\noctave.exe` inside that folder. Keep the entire extracted folder together.
 
-To check the download, run `Get-FileHash .\Noctave-Windows-x64.zip -Algorithm SHA256`
-in PowerShell and compare the hash with `Noctave-Windows-x64.zip.sha256` on the same release.
+**Update** by extracting the new ZIP into a fresh folder. **Remove** by deleting the extracted folder.
 
-**Windows security** — The ZIP may contain unsigned binaries. Smart App Control can
-block the app or a GTK library, including in local builds. A matching checksum verifies
-the download but does not establish publisher trust. Leave security protections enabled.
+### Windows troubleshooting
 
-### Windows “Bad Image” errors
+If **Bad Image** names `libglib-2.0-0.dll` with status `0xc0e90002` and Windows reports that part of the app was blocked, check **Windows Security → Protection history**. Reinstalling the same unsigned files may trigger the same block. Avoid downloading replacement DLLs.
 
-Record the full file path and error code from the dialog. Verify the ZIP hash
-as described above and extract the entire archive into a new, empty folder.
-Keep the bundled GTK DLLs alongside the executable. Avoid copying DLLs from
-Git, another MinGW installation or a DLL download site.
-
-If the dialog names a Windows system file, run `sfc /scannow` in an administrator
-terminal. For a Microsoft VC++ runtime file such as `VCRUNTIME140.dll`, repair
-the [x64 redistributable](https://aka.ms/vs/17/release/vc_redist.x64.exe).
-
-### Build on Windows with one command
-
-[Download the source](https://github.com/VMadhav007/Noctave/archive/refs/heads/main.zip)
-and extract it, or clone the repository. Open PowerShell in the folder containing
-`Cargo.toml` and run the following command.
+To check for a damaged download, open PowerShell in the download folder and run the command for your file.
 
 ```powershell
-powershell.exe -NoProfile -File .\build-windows.ps1
+Get-FileHash .\Noctave-Setup.exe -Algorithm SHA256
+Get-FileHash .\Noctave-Windows-x64.zip -Algorithm SHA256
 ```
 
-The script uses WinGet to install MSYS2 if needed, updates the MSYS2 environment
-(including existing packages), installs Rust, GCC, GTK 4 and json-c for UCRT64,
-then builds in a fresh directory and checks the EXE and DLLs for x64 format. Accept any installation prompts.
-If WinGet is unavailable, install [MSYS2](https://www.msys2.org/) first.
-For a custom location, append `-MsysRoot "D:\msys64"` to the command.
-Open `bin\noctave.exe` inside the portable folder printed at the end of the build.
+Compare the result with the [installer checksum](https://github.com/VMadhav007/Noctave/releases/download/v0.1.5/Noctave-Setup.exe.sha256) or [ZIP checksum](https://github.com/VMadhav007/Noctave/releases/download/v0.1.5/Noctave-Windows-x64.zip.sha256). If they differ, discard the file and download it again. A matching hash confirms file integrity only.
 
-### Arch Linux and Manjaro
+## Linux
 
-On x86-64, install the runtime dependencies and download the official AppImage. Run these commands again to update it after closing Noctave.
-
-```bash
-sudo pacman -Syu --needed gtk4 curl fuse2
-mkdir -p "$HOME/.local/bin"
-curl -fL https://github.com/VMadhav007/Noctave/releases/latest/download/Noctave-x86_64.AppImage -o "$HOME/.local/bin/noctave"
-chmod +x "$HOME/.local/bin/noctave"
-"$HOME/.local/bin/noctave"
-```
+These builds require glibc 2.39 or newer. Open a terminal in the folder containing your download. For DEB and RPM packages, start **Noctave** from the applications menu or run `noctave`. To update, repeat the install command with the newer package.
 
 ### Ubuntu and Debian
 
-Download the DEB above, then run `sudo apt install ./Noctave-amd64.deb` from the download folder. This also upgrades an existing installation.
+[Download Noctave-amd64.deb](https://github.com/VMadhav007/Noctave/releases/download/v0.1.5/Noctave-amd64.deb) and install it with the following command.
+
+```bash
+sudo apt install ./Noctave-amd64.deb
+```
+
+**Uninstall** with `sudo apt remove noctave`.
+
+### Fedora
+
+[Download Noctave-x86_64.rpm](https://github.com/VMadhav007/Noctave/releases/download/v0.1.5/Noctave-x86_64.rpm) and install it with the following command.
+
+```bash
+sudo dnf install ./Noctave-x86_64.rpm
+```
+
+**Uninstall** with `sudo dnf remove noctave`.
+
+### openSUSE Tumbleweed
+
+[Download Noctave-x86_64.rpm](https://github.com/VMadhav007/Noctave/releases/download/v0.1.5/Noctave-x86_64.rpm) and install it with the following command.
+
+```bash
+sudo zypper install ./Noctave-x86_64.rpm
+```
+
+**Uninstall** with `sudo zypper remove noctave`.
+
+### Arch Linux and Manjaro
+
+Download the [AppImage](https://github.com/VMadhav007/Noctave/releases/download/v0.1.5/Noctave-x86_64.AppImage). The first command below updates Arch or Manjaro and installs the required packages. The next two install and launch Noctave for your user account.
+
+```bash
+sudo pacman -Syu --needed gtk4 curl fuse2
+install -Dm755 ./Noctave-x86_64.AppImage "$HOME/.local/bin/noctave"
+"$HOME/.local/bin/noctave"
+```
+
+**Update** by repeating the `install` command with the new AppImage. **Remove** by deleting `~/.local/bin/noctave` and any downloaded copy.
+
+### Other Linux distributions
+
+Install GTK 4 and curl through your distribution’s package manager. Download the [AppImage](https://github.com/VMadhav007/Noctave/releases/download/v0.1.5/Noctave-x86_64.AppImage) into a folder you want to keep, then run it there.
+
+```bash
+chmod +x ./Noctave-x86_64.AppImage
+./Noctave-x86_64.AppImage
+```
+
+If FUSE is unavailable, use `./Noctave-x86_64.AppImage --appimage-extract-and-run`.
+
+**Update** by replacing the file and making it executable again. **Remove** by deleting the AppImage.
 
 ## Playback
 
@@ -103,17 +138,36 @@ Noctave sends track details to [LRCLIB](https://lrclib.net/) for synchronized ly
 
 Move the pointer to the top to choose Cover, Poster, Constellation, Space, Pop, Orbit, Aura, Ink, or Pulse. Choose **Ink** for alternating light and dark typography or **Pulse** for rose lyrics, inline symbols, and a moving border. Launch directly with `--ink` or `--pulse`. Both use word timestamps when available and estimate timing from the line otherwise. Add `--reduce-motion` to keep the words synchronized without animated transitions.
 
-## Uninstall
+| Cover | Poster | Constellation |
+| --- | --- | --- |
+| [![Cover lyric style](launch/github/cover.png)](launch/github/cover.png) | [![Poster lyric style](launch/github/poster.png)](launch/github/poster.png) | [![Constellation lyric style](launch/github/constellation.png)](launch/github/constellation.png) |
+| **Space** | **Pop** | **Orbit** |
+| [![Space lyric style](launch/github/space.png)](launch/github/space.png) | [![Pop lyric style](launch/github/pop.png)](launch/github/pop.png) | [![Orbit lyric style](launch/github/orbit.png)](launch/github/orbit.png) |
+| **Aura** | **Ink** | **Pulse** |
+| [![Aura lyric style](launch/github/aura.png)](launch/github/aura.png) | [![Ink lyric style](launch/github/ink.png)](launch/github/ink.png) | [![Pulse lyric style](launch/github/pulse.png)](launch/github/pulse.png) |
 
-Close Noctave first.
+[Back to downloads](#install)
 
-- **Windows installer** — Open **Settings → Apps**, select **Noctave**, then **Uninstall**.
-- **Ubuntu / Debian** — `sudo apt remove noctave`
-- **Fedora** — `sudo dnf remove noctave`
-- **openSUSE** — `sudo zypper remove noctave`
-- **AppImage** — Delete the downloaded AppImage file. For the Arch instructions above, remove `~/.local/bin/noctave`.
+## Development and publishing
 
-## Submit Noctave to the Microsoft Store
+### Build on Windows with one command
+
+[Download the source](https://github.com/VMadhav007/Noctave/archive/refs/heads/main.zip)
+and extract it, or clone the repository. Open PowerShell in the folder containing
+`Cargo.toml` and run the following command.
+
+```powershell
+powershell.exe -NoProfile -File .\build-windows.ps1
+```
+
+The script uses WinGet to install MSYS2 if needed, updates the MSYS2 environment
+(including existing packages), installs Rust, GCC, GTK 4 and json-c for UCRT64,
+then builds in a fresh directory and checks the EXE and DLLs for x64 format. Accept any installation prompts.
+If WinGet is unavailable, install [MSYS2](https://www.msys2.org/) first.
+For a custom location, append `-MsysRoot "D:\msys64"` to the command.
+Open `bin\noctave.exe` inside the portable folder printed at the end of the build.
+
+### Submit Noctave to the Microsoft Store
 
 1. [Register in Partner Center](https://learn.microsoft.com/en-us/windows/apps/publish/whats-new-individual-developer),
    complete verification and reserve a Windows app name using the **MSIX** submission path.
@@ -157,7 +211,7 @@ it. Hardware-backed keys require a different signing integration.
 Protect main and review workflow changes before merging.
 
 Main verifies installed EXE and DLL signatures before distributing signed Windows installers.
-With both secrets absent, main distributes the unsigned portable ZIP only.
+Without signing credentials, automation publishes the portable ZIP and retains the unsigned installer as a workflow artifact. The v0.1.5 release also includes that installer as a separate upload.
 The ZIP has a separate SHA256 file and is published after the Linux release.
 If signing fails, the Windows job fails but Linux can still publish.
 Retrying the same commit can add a signed installer and its own checksum.
