@@ -549,11 +549,29 @@ impl State {
         if self.reduced {
             return None;
         }
+        if self.mode == Mode::Pulse && self.selected_timeline().is_some() {
+            return Some(self.mode.frame_ms());
+        }
         if self.mode == Mode::Space || self.mode.aura_background(self.appearance.background) {
             return Some(view::GLOW_FRAME_MS);
         }
         (self.mode.background_slot().is_some() && self.appearance.background == Background::Liquid)
             .then_some(view::LIQUID_FRAME_MS)
+    }
+
+    fn background_frame(&self, now: Instant) -> Option<u64> {
+        let pos = self.position(now);
+        if self.mode == Mode::Ink {
+            // GTK retains the vignette until a cue changes the paper color.
+            return Some(u64::from(view::ink_dark(
+                self.selected_timeline()?,
+                pos,
+                self.reduced,
+            )));
+        }
+        self.background_interval()
+            .filter(|_| self.playing(now))
+            .map(|ms| pos / ms)
     }
 
     fn lyric_visual(&self, now: Instant) -> Option<LyricVisual> {
@@ -562,6 +580,26 @@ impl State {
         }
         let position = self.position(now);
         let timeline = self.selected_timeline()?;
+        if matches!(self.mode, Mode::Ink | Mode::Pulse) {
+            let cue = timeline.at(position);
+            let beats = cue.map_or(&[][..], |(_, line)| line.word_beats());
+            let count = beats.partition_point(|b| b.at <= position);
+            let moving = !self.reduced
+                && cue.is_some_and(|(_, line)| {
+                    if self.mode == Mode::Pulse {
+                        view::pulse_moving(beats, count, position, line.end)
+                    } else {
+                        count > 0
+                            && position - beats[count - 1].at
+                                < view::ink_enter_ms(beats, count - 1, line.end)
+                    }
+                });
+            return Some(LyricVisual {
+                index: cue.map_or(usize::MAX, |(i, _)| i),
+                word: Some(count),
+                line_motion: moving.then_some(position / self.mode.frame_ms()),
+            });
+        }
         if matches!(self.mode, Mode::Orbit | Mode::Space) {
             let cue = timeline.at(position);
             return Some(LyricVisual {
@@ -658,7 +696,11 @@ impl State {
             }
             if let Some((_, line)) = timeline.at(position) {
                 delay = delay.min(line.end - position);
-                let beats = line.beats();
+                let beats = if matches!(self.mode, Mode::Ink | Mode::Pulse) {
+                    line.word_beats()
+                } else {
+                    line.beats()
+                };
                 let word = beats.partition_point(|word| word.at <= position);
                 if let Some(next) = beats.get(word) {
                     delay = delay.min(next.at - position);
@@ -688,6 +730,7 @@ struct App {
     window: Handle,
     area: Handle,
     chrome: Handle,
+    rim: [Handle; 4],
     trail: Handle,
     lyrics: Handle,
     progress: Handle,
@@ -801,11 +844,7 @@ impl App {
             self.state.snap_position = None;
         }
         if self.visible {
-            let background_frame = self
-                .state
-                .background_interval()
-                .filter(|_| self.state.playing(now))
-                .map(|interval| self.state.position(now) / interval);
+            let background_frame = self.state.background_frame(now);
             let redraw_background =
                 background_frame.is_some() && background_frame != self.last_background_frame;
             self.last_background_frame = background_frame;
@@ -816,7 +855,21 @@ impl App {
                     gtk_widget_queue_draw(self.header_layer);
                 }
             }
-            if redraw_scene || redraw_background || (fullscreen_space && lyric_changed) {
+            let pulse = self.state.mode == Mode::Pulse && self.state.selected_timeline().is_some();
+            if force || (pulse && redraw_background) {
+                for edge in self.rim {
+                    unsafe {
+                        if force {
+                            gtk_widget_set_visible(edge, i32::from(pulse));
+                        }
+                        if pulse {
+                            gtk_widget_queue_draw(edge);
+                        }
+                    }
+                }
+            }
+            if redraw_scene || (!pulse && redraw_background) || (fullscreen_space && lyric_changed)
+            {
                 unsafe {
                     gtk_widget_queue_draw(self.chrome);
                 }
@@ -882,6 +935,8 @@ impl App {
             MotionLayer::Trail
         } else if widget == self.lyrics {
             MotionLayer::Lyrics
+        } else if let Some(side) = self.rim.iter().position(|&edge| edge == widget) {
+            MotionLayer::Rim(side)
         } else {
             MotionLayer::Progress
         }
@@ -958,6 +1013,8 @@ impl App {
                 self.state.show_scene(Mode::Constellation, Instant::now());
                 self.state.appearance.menu_open = false;
             }
+            Action::Ink => self.state.show_scene(Mode::Ink, Instant::now()),
+            Action::Pulse => self.state.show_scene(Mode::Pulse, Instant::now()),
             Action::Aura => self.state.show_scene(Mode::Aura, Instant::now()),
             Action::Orbit => self.state.show_scene(Mode::Orbit, Instant::now()),
             Action::Pop => self.state.show_scene(Mode::Pop, Instant::now()),
@@ -1094,7 +1151,13 @@ extern "C" fn update(_: Handle) -> c_int {
 
 extern "C" fn draw_chrome(_: Handle, cr: Handle, width: c_int, height: c_int, _: Handle) {
     with_app(|app| {
-        let frame = app.state.frame(Instant::now(), app.fullscreen());
+        // Use the same clock sample as the Ink lyrics on a polarity change.
+        let now = if app.state.mode == Mode::Ink {
+            app.lyric_time
+        } else {
+            Instant::now()
+        };
+        let frame = app.state.frame(now, app.fullscreen());
         app.renderer.draw_chrome(cr, width, height, &frame);
     });
 }
@@ -1107,13 +1170,13 @@ extern "C" fn draw_motion(widget: Handle, cr: Handle, _: c_int, _: c_int, _: Han
             MotionLayer::Lyrics
                 if matches!(
                     app.state.mode,
-                    Mode::Space | Mode::Poster | Mode::Pop | Mode::Orbit | Mode::Aura
+                    Mode::Space | Mode::Poster | Mode::Pop | Mode::Orbit | Mode::Aura | Mode::Pulse
                 ) =>
             {
                 Instant::now()
             }
             MotionLayer::Lyrics | MotionLayer::Trail => app.lyric_time,
-            MotionLayer::Progress | MotionLayer::Header => Instant::now(),
+            MotionLayer::Progress | MotionLayer::Header | MotionLayer::Rim(_) => Instant::now(),
         };
         let mut frame = app.state.frame(now, app.fullscreen());
         if matches!(layer, MotionLayer::Progress)
@@ -1433,6 +1496,9 @@ fn run(state: State) -> Result<(), String> {
         let window = gtk_window_new();
         let area = gtk_overlay_new();
         let chrome = gtk_drawing_area_new();
+        // Thin retained overlays avoid invalidating an entire desktop-sized
+        // drawing area just to move a few pixels of light around its edges.
+        let rim = std::array::from_fn(|_| gtk_drawing_area_new());
         let trail = gtk_drawing_area_new();
         let lyrics = gtk_drawing_area_new();
         let progress = gtk_drawing_area_new();
@@ -1446,7 +1512,10 @@ fn run(state: State) -> Result<(), String> {
         gtk_window_set_child(window, area);
         gtk_overlay_set_child(area, chrome);
         gtk_drawing_area_set_draw_func(chrome, draw_chrome, ptr::null_mut(), None);
-        for layer in [trail, lyrics, progress, header_layer] {
+        for layer in rim
+            .into_iter()
+            .chain([trail, lyrics, progress, header_layer])
+        {
             gtk_drawing_area_set_draw_func(layer, draw_motion, ptr::null_mut(), None);
             gtk_widget_set_can_target(layer, 0);
             gtk_overlay_add_overlay(area, layer);
@@ -1520,6 +1589,7 @@ fn run(state: State) -> Result<(), String> {
             window,
             area,
             chrome,
+            rim,
             trail,
             lyrics,
             progress,
@@ -1578,6 +1648,8 @@ fn launch() -> Result<(), String> {
             Some("--reduce-motion") => reduced = true,
             Some("--constellation") => mode = Mode::Constellation,
             Some("--aura" | "--voxel" | "--stack") => mode = Mode::Aura,
+            Some("--ink") => mode = Mode::Ink,
+            Some("--pulse") => mode = Mode::Pulse,
             Some("--orbit") => mode = Mode::Orbit,
             Some("--pop") => mode = Mode::Pop,
             Some("--poster") => mode = Mode::Poster,
@@ -1598,7 +1670,7 @@ fn launch() -> Result<(), String> {
             }
             Some("--help" | "-h") => {
                 println!(
-                    "Noctave — kinetic lyrics for Windows and Linux\n\nUsage: noctave [--live] [--offline] [--lrc FILE] [--cover IMAGE] [--constellation | --space | --poster | --pop | --orbit | --aura] [--reduce-motion]\n       noctave --snapshot FILE.png [--constellation | --space | --poster | --pop | --orbit | --aura]\n\nSpace  Play/pause     ←/→  Seek 5 seconds     F11  Fullscreen\nCtrl+O Open LRC       M    Appearance menu"
+                    "Noctave — kinetic lyrics for Windows and Linux\n\nUsage: noctave [--live] [--offline] [--lrc FILE] [--cover IMAGE] [--constellation | --space | --poster | --pop | --orbit | --aura | --ink | --pulse] [--reduce-motion]\n       noctave --snapshot FILE.png [--constellation | --space | --poster | --pop | --orbit | --aura | --ink | --pulse]\n\nSpace  Play/pause     ←/→  Seek 5 seconds     F11  Fullscreen\nCtrl+O Open LRC       M    Appearance menu"
                 );
                 return Ok(());
             }
@@ -1771,6 +1843,8 @@ mod style_tests {
             Mode::Pop,
             Mode::Orbit,
             Mode::Aura,
+            Mode::Ink,
+            Mode::Pulse,
         ] {
             state.show_scene(mode, now);
             assert_eq!(state.next_redraw(now, true), None);
@@ -1966,5 +2040,27 @@ mod style_tests {
         let visual = state.lyric_visual(state.clock.anchor).unwrap();
         assert_eq!(visual.word, Some(2));
         assert!(visual.line_motion.is_none());
+    }
+
+    #[test]
+    fn ink_and_pulse_follow_cues_without_redrawing_held_text() {
+        let mut state = State::new(false);
+        state.online = Timeline::parse("[00:00]<00:00>one two <00:02>three<00:04>", Some(4000));
+        state.clock.duration = 4000;
+        state.clock.rate = 1.;
+        let base = state.clock.anchor;
+        let at = |ms| base + std::time::Duration::from_millis(ms);
+        for mode in [Mode::Ink, Mode::Pulse] {
+            state.mode = mode;
+            state.reduced = false;
+            assert!(state.lyric_visual(at(50)).unwrap().line_motion.is_some());
+            assert!(state.lyric_visual(at(800)).unwrap().line_motion.is_none());
+            assert_eq!(state.next_redraw(at(995), false), Some(5));
+            assert_eq!(state.lyric_visual(at(1000)).unwrap().word, Some(2));
+            state.reduced = true;
+            assert_eq!(state.background_interval(), None);
+            assert_eq!(state.next_redraw(at(10), false), Some(990));
+            assert!(state.lyric_visual(at(1010)).unwrap().line_motion.is_none());
+        }
     }
 }

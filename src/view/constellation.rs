@@ -208,7 +208,7 @@ impl Renderer {
                 (1. - appear) * TAU / 8.,
             );
             let line = &timeline.lines[cue.line];
-            let word = &line.constellation_beats()[cue.word];
+            let word = &line.word_beats()[cue.word];
             let duration = word.end.saturating_sub(cue.at);
             let sustained = ease((duration as f64 - 570.) / 720.);
             let small = (13. + sustained * 12.) * unit;
@@ -315,7 +315,7 @@ mod tests {
             "Lève les yeux".into(),
             vec![(0, 1000, "Lève les".into()), (900, 2000, "yeux".into())],
         );
-        let beats = line.constellation_beats();
+        let beats = line.word_beats();
         assert_eq!(
             beats
                 .iter()
@@ -323,7 +323,7 @@ mod tests {
                 .collect::<Vec<_>>(),
             [(0, "Lève"), (450, "les"), (900, "yeux")]
         );
-        assert!(std::ptr::eq(beats, line.constellation_beats()));
+        assert!(std::ptr::eq(beats, line.word_beats()));
         assert_eq!(line.beats().len(), 2);
     }
 }

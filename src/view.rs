@@ -195,6 +195,10 @@ const CAIRO_FILTER_BILINEAR: i32 = 4;
 
 mod constellation;
 pub(crate) use constellation::STAR_MS;
+mod ink;
+mod pulse;
+pub(crate) use ink::{ink_dark, ink_enter_ms};
+pub(crate) use pulse::pulse_moving;
 mod liquid;
 mod orbit;
 mod pop;
@@ -217,16 +221,25 @@ pub enum Mode {
     Pop,
     Orbit,
     Aura,
+    Ink,
+    Pulse,
 }
 
-const TABS: [(Mode, Action, &str); 7] = [
-    (Mode::Sleeve, Action::Sleeve, "Cover"),
-    (Mode::Poster, Action::Poster, "Poster"),
-    (Mode::Constellation, Action::Constellation, "Constellation"),
-    (Mode::Space, Action::Space, "Space"),
-    (Mode::Pop, Action::Pop, "Pop"),
-    (Mode::Orbit, Action::Orbit, "Orbit"),
-    (Mode::Aura, Action::Aura, "Aura"),
+const TABS: [(Mode, Action, &str, f64); 9] = [
+    (Mode::Sleeve, Action::Sleeve, "Cover", 55.),
+    (Mode::Poster, Action::Poster, "Poster", 60.),
+    (
+        Mode::Constellation,
+        Action::Constellation,
+        "Constellation",
+        110.,
+    ),
+    (Mode::Space, Action::Space, "Space", 58.),
+    (Mode::Pop, Action::Pop, "Pop", 48.),
+    (Mode::Orbit, Action::Orbit, "Orbit", 56.),
+    (Mode::Aura, Action::Aura, "Aura", 54.),
+    (Mode::Ink, Action::Ink, "Ink", 42.),
+    (Mode::Pulse, Action::Pulse, "Pulse", 58.),
 ];
 
 impl Mode {
@@ -239,7 +252,7 @@ impl Mode {
             Self::Sleeve => Some(0),
             Self::Constellation => Some(1),
             Self::Poster => Some(2),
-            Self::Space | Self::Orbit | Self::Aura | Self::Pop => None,
+            Self::Space | Self::Orbit | Self::Aura | Self::Pop | Self::Ink | Self::Pulse => None,
         }
     }
     pub fn aura_background(self, background: Background) -> bool {
@@ -249,16 +262,13 @@ impl Mode {
     pub fn frame_ms(self) -> u64 {
         match self {
             Self::Space => GLOW_FRAME_MS,
-            Self::Aura | Self::Constellation => 16,
+            Self::Aura | Self::Constellation | Self::Ink | Self::Pulse => 16,
             _ => 33,
         }
     }
 
     pub fn immersive(self) -> bool {
-        matches!(
-            self,
-            Self::Constellation | Self::Space | Self::Poster | Self::Pop | Self::Orbit | Self::Aura
-        )
+        self != Self::Sleeve
     }
 }
 
@@ -309,6 +319,7 @@ pub fn register_lyric_fonts() {
         .and_then(Path::parent);
     for file in [
         "assets/BBHHegarty-Regular.ttf",
+        "assets/Anton-Regular.ttf",
         "newyork/NewYork PERSONAL USE.otf",
         "gloock/Gloock-Regular.ttf",
     ] {
@@ -370,6 +381,8 @@ pub enum Action {
     Pop,
     Orbit,
     Aura,
+    Ink,
+    Pulse,
     Fullscreen,
     Minimize,
     Close,
@@ -413,6 +426,7 @@ impl Rect {
 
 #[derive(Clone, Copy)]
 pub enum MotionLayer {
+    Rim(usize),
     Trail,
     Lyrics,
     Progress,
@@ -426,7 +440,7 @@ pub(crate) const FOOTER_HEIGHT: f64 = 116.;
 pub struct Geometry {
     stage: Rect,
     footer: Rect,
-    controls: [(Action, Rect); 17],
+    controls: [(Action, Rect); TABS.len() + 10],
     menu: Option<Rect>,
 }
 
@@ -447,7 +461,6 @@ impl Geometry {
         );
         let center = width / 2.;
         let seek_width = (width * 0.52).min(720.);
-        let nav = center - 224.;
         let menu = menu_open.then(|| {
             let rows: usize = MENU_GROUPS.iter().map(|(_, options)| options.len()).sum();
             Rect::new(
@@ -466,14 +479,7 @@ impl Geometry {
             size,
         );
         let right = width - if width < 820. { 4. } else { 16. };
-        let controls = [
-            (Action::Sleeve, Rect::new(nav, 8., 55., 40.)),
-            (Action::Poster, Rect::new(nav + 55., 8., 60., 40.)),
-            (Action::Constellation, Rect::new(nav + 115., 8., 110., 40.)),
-            (Action::Space, Rect::new(nav + 225., 8., 58., 40.)),
-            (Action::Pop, Rect::new(nav + 283., 8., 48., 40.)),
-            (Action::Orbit, Rect::new(nav + 331., 8., 56., 40.)),
-            (Action::Aura, Rect::new(nav + 387., 8., 61., 40.)),
+        let fixed = [
             (Action::Open, Rect::new(inset - 10., 10., 38., 36.)),
             (Action::Menu, Rect::new(inset + 30., 10., 38., 36.)),
             (Action::Minimize, Rect::new(right - 110., 10., 36., 36.)),
@@ -497,6 +503,20 @@ impl Geometry {
                 Rect::new(center - seek_width / 2., footer.y + 68., seek_width, 28.),
             ),
         ];
+        // Center the tabs and leave room for the notch beside the window buttons.
+        let natural_width: f64 = TABS.iter().map(|tab| tab.3).sum();
+        let available = 2. * (right - 110. - 24. - center);
+        let scale = (available / natural_width).clamp(0., 1.);
+        let mut x = center - natural_width * scale / 2.;
+        let controls = std::array::from_fn(|index| {
+            if let Some(&(_, action, _, width)) = TABS.get(index) {
+                let rect = Rect::new(x, 8., width * scale, 40.);
+                x = rect.right();
+                (action, rect)
+            } else {
+                fixed[index - TABS.len()]
+            }
+        });
         Self {
             stage,
             footer,
@@ -535,7 +555,7 @@ impl Geometry {
     }
 
     pub fn with_header(mut self, visibility: f64, scene: f64, fullscreen: bool) -> Self {
-        for (action, rect) in &mut self.controls {
+        for (index, (action, rect)) in self.controls.iter_mut().enumerate() {
             if !fullscreen
                 && matches!(
                     action,
@@ -550,16 +570,7 @@ impl Geometry {
                 }
             } else if !action.is_playback() {
                 rect.y -= (1. - visibility) * TITLE_BAR_HEIGHT;
-                if matches!(
-                    action,
-                    Action::Sleeve
-                        | Action::Poster
-                        | Action::Constellation
-                        | Action::Space
-                        | Action::Pop
-                        | Action::Orbit
-                        | Action::Aura
-                ) {
+                if index < TABS.len() {
                     let scale = notch_scale(visibility);
                     rect.x = self.stage.mid() + (rect.x - self.stage.mid()) * scale;
                     rect.w *= scale;
@@ -640,6 +651,16 @@ impl Geometry {
 
     fn layer(&self, layer: MotionLayer) -> Rect {
         match layer {
+            MotionLayer::Rim(side) => {
+                let (w, h) = (self.footer.w, self.stage.bottom() + self.footer.h);
+                let d = pulse::rim_depth(w, h);
+                match side {
+                    0 => Rect::new(0., 0., w, d),
+                    1 => Rect::new(w - d, 0., d, h),
+                    2 => Rect::new(0., h - d, w, d),
+                    _ => Rect::new(0., 0., d, h),
+                }
+            }
             MotionLayer::Header => Rect::new(
                 0.,
                 0.,
@@ -977,6 +998,8 @@ pub struct Renderer {
     sleeve_texture: Option<(i32, Surface)>,
     wallpaper: Option<(Background, bool, Surface)>,
     poster_cache: Option<poster::Poster>,
+    ink_grain: Option<Surface>,
+    pulse_strip: Option<Surface>,
     edge_glow: Option<space::Glow>,
     nebula: Option<(Surface, Surface)>,
     shutter: Option<Surface>,
@@ -999,6 +1022,8 @@ impl Renderer {
             sleeve_texture: None,
             wallpaper: None,
             poster_cache: None,
+            ink_grain: None,
+            pulse_strip: None,
             edge_glow: None,
             nebula: None,
             shutter: None,
@@ -1028,6 +1053,9 @@ impl Renderer {
         }
         if !layouts.contains_key(text) {
             let face = match style.face {
+                14 => c"Anton,Impact,BBH Hegarty,Sans",
+                12 => c"Geist,Inter,Segoe UI,Noto Sans,Sans Bold",
+                13 => c"Times New Roman,Liberation Serif,Serif Italic",
                 11 => c"Geist,Inter,Noto Sans,Sans",
                 10 => c"BBH Hegarty,Inter,Sans",
                 7 => c"DejaVu Sans Mono,monospace",
@@ -1053,9 +1081,11 @@ impl Renderer {
                 pango_font_description_free(font);
                 pango_layout_set_text(layout, text.as_ptr().cast(), text.len() as i32);
                 pango_layout_set_auto_dir(layout, 0);
-                if (style.px >= 17 && style.face == 2) || matches!(style.face, 5 | 6 | 9 | 11) {
+                if (style.px >= 17 && style.face == 2) || matches!(style.face, 5 | 6 | 9 | 11 | 12)
+                {
                     let attrs = pango_attr_list_new();
                     let spacing = match style.face {
+                        12 => -0.047,
                         11 if style.px >= 30 => -0.062,
                         11 => -0.025,
                         6 => 0.025,
@@ -1119,12 +1149,15 @@ impl Renderer {
         surface.draw(|canvas| {
             self.draw_chrome(canvas.0, width, height, frame);
             let geometry = Geometry::new(width, height, frame.appearance.menu_open);
-            for layer in [
+            let rims = (0..4)
+                .filter(|_| frame.mode == Mode::Pulse && frame.timeline.is_some())
+                .map(MotionLayer::Rim);
+            for layer in rims.chain([
                 MotionLayer::Trail,
                 MotionLayer::Lyrics,
                 MotionLayer::Progress,
                 MotionLayer::Header,
-            ] {
+            ]) {
                 canvas.saved(|| {
                     canvas.clip(geometry.layer(layer));
                     let bounds = geometry.allocation(layer);
@@ -1141,6 +1174,8 @@ impl Renderer {
             self.active_mode = Some(f.mode);
             self.layouts.clear();
             self.poster_cache = None;
+            self.ink_grain = None;
+            self.pulse_strip = None;
             self.edge_glow = None;
             self.shutter = None;
             self.nebula = None;
@@ -1159,6 +1194,7 @@ impl Renderer {
             self.frost = None;
             self.liquid_art = None;
             self.wallpaper = None;
+            self.pulse_strip = None;
             self.edge_glow = None;
             self.shutter = None;
             self.size = (width, height);
@@ -1187,7 +1223,12 @@ impl Renderer {
             unsafe {
                 cairo_translate(c.0, -f64::from(bounds.x), -f64::from(bounds.y));
             }
-            let stage = if f.fullscreen && matches!(f.mode, Mode::Pop | Mode::Orbit | Mode::Aura) {
+            let whole = Rect::new(0., 0., width.into(), height.into());
+            let stage = if f.fullscreen
+                && matches!(
+                    f.mode,
+                    Mode::Pop | Mode::Orbit | Mode::Aura | Mode::Ink | Mode::Pulse
+                ) {
                 Rect::new(0., 0., width.into(), height.into())
             } else {
                 g.stage
@@ -1196,6 +1237,11 @@ impl Renderer {
                 c.clip(stage);
             }
             match layer {
+                MotionLayer::Rim(side) => {
+                    if f.mode == Mode::Pulse && f.timeline.is_some() {
+                        self.rim(c, whole, if f.reduced { 0 } else { f.position }, side);
+                    }
+                }
                 MotionLayer::Trail | MotionLayer::Lyrics => self.stage_body(
                     c,
                     stage,
@@ -1237,9 +1283,7 @@ impl Renderer {
             self.invalidate_cover();
         }
         let (w, h) = (f64::from(width), f64::from(height));
-        if matches!(f.mode, Mode::Space | Mode::Pop | Mode::Orbit | Mode::Aura)
-            || f.appearance.background != Background::Liquid
-        {
+        if f.mode.background_slot().is_none() || f.appearance.background != Background::Liquid {
             self.liquid_art = None;
         }
         let needs_accent = f.mode == Mode::Space
@@ -1255,7 +1299,17 @@ impl Renderer {
             }));
         }
         let accent = self.frost.as_ref().map_or(0x8592b2, |frost| frost.accent);
-        if f.mode == Mode::Orbit {
+        if matches!(f.mode, Mode::Ink | Mode::Pulse) {
+            self.wallpaper = None;
+            c.source(rgb(0));
+            c.paint();
+            if f.mode == Mode::Ink
+                && let Some(timeline) = f.timeline
+            {
+                let dark = ink_dark(timeline, f.position, f.reduced);
+                ink::ground(c, Rect::new(0., 0., w, h), dark, f.scene_progress);
+            }
+        } else if f.mode == Mode::Orbit {
             self.wallpaper = None;
             self.orbit_background(c, w, h);
         } else if f.mode == Mode::Pop {
@@ -1393,6 +1447,21 @@ impl Renderer {
     fn top_overlay(&mut self, c: &Canvas, g: &Geometry, f: &Frame<'_>) {
         let w = g.stage.w;
         let top = f.header_visibility;
+        if f.mode == Mode::Ink && f.timeline.is_some() {
+            // Ink can switch to pale paper on any beat. The controls remain white.
+            let alpha = if f.fullscreen { top } else { 1. };
+            let h = TITLE_BAR_HEIGHT + 52. * top;
+            c.linear(
+                (0., 0.),
+                (0., h),
+                &[
+                    (0., rgba(0, 0.8 * alpha)),
+                    (0.85, rgba(0, 0.66 * alpha)),
+                    (1., rgba(0, 0.)),
+                ],
+            );
+            c.paint();
+        }
         if top > 0. && f.scene_progress == 1. && f.mode != Mode::Poster {
             c.saved(|| {
                 unsafe {
@@ -1738,14 +1807,15 @@ impl Renderer {
                 32.,
             );
             c.panel(pill, 16., WHITE, None);
-            for (_, action, label) in TABS {
+            let font_size = if w < 820. { 12 } else { 13 };
+            for (_, action, label, _) in TABS {
                 self.control(c, g, f, action, |renderer, rect| {
                     let color = if f.hover == Some(action) {
                         WHITE
                     } else {
                         MUTED
                     };
-                    renderer.centered(c, label, rect.mid(), 27., Type::new(11, 13, color));
+                    renderer.centered(c, label, rect.mid(), 27., Type::new(11, font_size, color));
                     if rect.x < pill.right() && rect.right() > pill.x {
                         c.saved(|| {
                             c.rounded(pill, 16.);
@@ -1757,7 +1827,7 @@ impl Renderer {
                                 label,
                                 rect.mid(),
                                 27.,
-                                Type::new(11, 13, SURFACE),
+                                Type::new(11, font_size, SURFACE),
                             );
                         });
                     }
@@ -1880,22 +1950,17 @@ impl Renderer {
         if f.mode == Mode::Sleeve {
             return;
         }
-        if matches!(f.mode, Mode::Pop | Mode::Orbit | Mode::Aura) && (trail || f.timeline.is_some())
-        {
+        if !matches!(f.mode, Mode::Space | Mode::Constellation) && (trail || f.timeline.is_some()) {
             if !trail && f.scene_progress > 0. {
-                if f.mode == Mode::Orbit {
-                    self.orbit(c, rect, f);
-                } else if f.mode == Mode::Aura {
-                    self.aura(c, rect, f);
-                } else {
-                    self.pop(c, rect, f);
+                match f.mode {
+                    Mode::Orbit => self.orbit(c, rect, f),
+                    Mode::Aura => self.aura(c, rect, f),
+                    Mode::Poster => self.poster(c, rect, f),
+                    Mode::Pop => self.pop(c, rect, f),
+                    Mode::Ink => self.ink(c, rect, f),
+                    Mode::Pulse => self.pulse(c, rect, f),
+                    _ => unreachable!(),
                 }
-            }
-            return;
-        }
-        if f.mode == Mode::Poster && (trail || f.timeline.is_some()) {
-            if !trail && f.scene_progress > 0. {
-                self.poster(c, rect, f);
             }
             return;
         }
@@ -1988,10 +2053,20 @@ impl Renderer {
 
     fn footer_chrome(&mut self, c: &Canvas, g: &Geometry, f: &Frame<'_>) {
         if f.mode != Mode::Sleeve || f.appearance.background != Background::Album {
+            const PAPER_SHADOW: &[(f64, Color)] = &[
+                (0., rgba(0, 0.)),
+                (0.22, rgba(0, 0.63)),
+                (1., rgba(0, 0.84)),
+            ];
+            const SHADOW: &[(f64, Color)] = &[(0., rgba(0, 0.)), (1., rgba(0, 0.78))];
             c.linear(
                 (0., g.footer.y),
                 (0., g.footer.bottom()),
-                &[(0., rgba(0, 0.)), (1., rgba(0, 0.78))],
+                if f.mode == Mode::Ink {
+                    PAPER_SHADOW
+                } else {
+                    SHADOW
+                },
             );
             c.paint();
         }
@@ -2200,6 +2275,8 @@ mod player_tests {
             Mode::Aura,
             Mode::Constellation,
             Mode::Pop,
+            Mode::Ink,
+            Mode::Pulse,
             Mode::Sleeve,
         ] {
             state.show_scene(mode, state.clock.anchor);
@@ -2227,7 +2304,7 @@ mod player_tests {
         let mut state = crate::State::new(false);
         state.online = Some(Timeline::demo());
         let mut renderer = Renderer::new();
-        for (mode, _, name) in TABS {
+        for (mode, _, name, _) in TABS {
             state.show_scene(mode, state.clock.anchor);
             state.scene_from = f64::from(mode.immersive());
             let mut frame = state.frame(state.clock.anchor, true);
@@ -2469,7 +2546,8 @@ mod player_tests {
                     .with_scene(1.)
                     .with_header(top, 1., fullscreen)
                     .with_dock(bottom);
-                assert_eq!(g.hit(590., 27.), (top > 0.).then_some(Action::Space));
+                let space_x = g.rect(Action::Space).mid();
+                assert_eq!(g.hit(space_x, 27.), (top > 0.).then_some(Action::Space));
                 assert_eq!(g.hit(40., 80.), (top > 0.).then_some(Action::Artwork));
                 assert_eq!(g.hit(580., 665.), (bottom > 0.).then_some(Action::Toggle));
             }
@@ -2507,10 +2585,32 @@ mod player_tests {
     }
 
     #[test]
+    fn style_tabs_stay_centered_and_clickable_during_header_motion() {
+        for width in [740, 820, 1160, 1920] {
+            for visibility in [0.5, 1.] {
+                let g = Geometry::new(width, 540, false)
+                    .with_scene(1.)
+                    .with_header(visibility, 1., true);
+                let first = g.rect(Action::Sleeve);
+                let last = g.rect(Action::Pulse);
+                assert!((first.x + last.right() - f64::from(width)).abs() < 1e-6);
+                assert!(first.x > g.rect(Action::Menu).right());
+                assert!(last.right() < g.rect(Action::Minimize).x);
+                for (index, (mode, action, _, _)) in TABS.into_iter().enumerate() {
+                    let rect = g.rect(action);
+                    assert_eq!(mode.tab_index(), index as f64);
+                    assert_eq!(g.keyboard_order().nth(index), Some(action));
+                    assert_eq!(g.hit(rect.mid(), rect.bottom() - 2.), Some(action));
+                }
+            }
+        }
+    }
+
+    #[test]
     fn top_bar_targets_are_separate_and_thumbnail_clears_lyrics() {
-        for w in [740, 899, 900, 1160, 1920] {
+        for w in [740, 819, 820, 899, 900, 1160, 1920] {
             let g = Geometry::new(w, 540, false).with_scene(1.);
-            for (action, rect) in g.controls.iter().take(12) {
+            for (action, rect) in g.controls.iter().take(TABS.len() + 5) {
                 assert_eq!(g.hit(rect.x + 1., rect.y + 1.), Some(*action));
                 assert_eq!(g.hit(rect.right() - 1., rect.bottom() - 1.), Some(*action));
             }

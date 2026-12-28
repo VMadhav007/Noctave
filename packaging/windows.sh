@@ -7,7 +7,7 @@ cargo build --release --locked
 out=$(mktemp -d target/noctave-windows.XXXXXXXX)
 mkdir -p "$out/bin/assets" "$out/share/glib-2.0/schemas"
 cp target/release/noctave.exe "$out/bin/"
-cp assets/BBHHegarty* "$out/bin/assets/"
+cp assets/BBHHegarty* assets/Anton-* "$out/bin/assets/"
 install -Dm644 assets/noctave.png "$out/share/icons/hicolor/256x256/apps/noctave.png"
 cp "$MINGW_PREFIX/share/glib-2.0/schemas/gschemas.compiled" "$out/share/glib-2.0/schemas/"
 cp -r "$MINGW_PREFIX/share/licenses" "$out/share/"

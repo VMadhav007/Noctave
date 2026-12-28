@@ -86,7 +86,7 @@ impl Line {
         })
     }
 
-    pub fn constellation_beats(&self) -> &[Word] {
+    pub fn word_beats(&self) -> &[Word] {
         if self.words.is_empty() {
             return self.beats();
         }
@@ -407,7 +407,7 @@ impl Timeline {
             let mut slot = 0;
             let mut end = 0;
             for (i, line) in self.lines.iter().enumerate() {
-                for (j, word) in line.constellation_beats().iter().enumerate() {
+                for (j, word) in line.word_beats().iter().enumerate() {
                     if word.at.saturating_sub(end) >= 1800 {
                         slot = 0;
                     }

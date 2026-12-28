@@ -43,6 +43,7 @@ unsafe extern "C" {
     pub fn gtk_overlay_new() -> Handle;
     pub fn gtk_overlay_set_child(overlay: Handle, child: Handle);
     pub fn gtk_overlay_add_overlay(overlay: Handle, child: Handle);
+    pub fn gtk_widget_set_visible(widget: Handle, visible: c_int);
     pub fn gtk_widget_set_can_target(widget: Handle, can_target: c_int);
     pub fn gtk_drawing_area_new() -> Handle;
     pub fn gtk_drawing_area_set_draw_func(

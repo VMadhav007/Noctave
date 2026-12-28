@@ -17,6 +17,10 @@ Linux builds target glibc 2.39+. The AppImage uses your system’s GTK 4 and cur
 
 Play a song in Spotify or another desktop player. Noctave sends track details to [LRCLIB](https://lrclib.net/) for lyrics. Press **Ctrl+O** to open a timed `.lrc` file or launch with `--offline` to disable online lookups.
 
+## Lyric styles
+
+Choose **Ink** for alternating light and dark typography or **Pulse** for rose lyrics, inline symbols, and a moving border. Launch directly with `--ink` or `--pulse`. Both use word timestamps when available and estimate timing from the line otherwise. Add `--reduce-motion` to keep the words synchronized without animated transitions.
+
 ## Uninstall
 
 Close Noctave first.
