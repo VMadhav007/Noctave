@@ -67,13 +67,16 @@ Close Noctave first.
 
 ### Windows release signing
 
-Before merging into main, configure GitHub Actions secrets `WINDOWS_PFX_BASE64`
+To publish Windows installers, configure GitHub Actions secrets `WINDOWS_PFX_BASE64`
 (a base64-encoded, password-protected PFX with a trusted code-signing key)
 and `WINDOWS_PFX_PASSWORD`. Only use an exportable key if your issuer permits
 it. Hardware-backed keys require a different signing integration.
 Protect main and review workflow changes before merging.
 
-Main builds require signing and check installed EXE and DLL signatures.
+Main verifies installed EXE and DLL signatures before distributing Windows builds.
+With both secrets absent, main tests an unsigned installer and discards it.
+If signing fails, the Windows job fails but Linux can still publish.
+Retrying the same commit can add a signed installer and its own checksum.
 Pull requests and other branches build unsigned test installers.
 Use a new Cargo version and update Cargo.lock for a new release.
 Existing release assets are never replaced.
