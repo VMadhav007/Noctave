@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="208" height="46" viewBox="0 0 208 46">
+  <rect x=".5" y=".5" width="207" height="45" rx="9" fill="#0969ce" stroke="#ffffff" stroke-opacity=".26"/>
+  <path fill="white" d="M16 12h10v10H16zm12 0h10v10H28zM16 24h10v10H16zm12 0h10v10H28z"/>
+  <text x="49" y="28" fill="white" font-family="Arial, sans-serif" font-size="14" font-weight="bold">Windows .exe</text>
+  <path d="M183 15v12m-5-5 5 5 5-5m-12 9h14" fill="none" stroke="white" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+</svg>

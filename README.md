@@ -2,7 +2,9 @@
 
 Follow synchronized lyrics, change the look of each line, and control your desktop music player on Windows and Linux.
 
-**[Download for Windows (.exe)](https://github.com/VMadhav007/Noctave/releases/download/v0.1.5/Noctave-Setup.exe)** · [Linux downloads](#linux) · [Launch film](https://github.com/VMadhav007/Noctave/releases/download/v0.1.5/Noctave-Launch.mp4) · [Playback](#playback) · [Nine lyric styles](#lyric-styles)
+[![Download for Windows (.exe)](launch/github/download-windows.svg)](https://github.com/VMadhav007/Noctave/releases/download/v0.1.5/Noctave-Setup.exe) [![Linux downloads](launch/github/download-linux.svg)](#linux)
+
+[Launch film](https://github.com/VMadhav007/Noctave/releases/download/v0.1.5/Noctave-Launch.mp4) · [Playback](#playback) · [Nine lyric styles](#lyric-styles)
 
 [![Download the Noctave launch film featuring Afterglow](launch/github/social-preview.jpg)](https://github.com/VMadhav007/Noctave/releases/download/v0.1.5/Noctave-Launch.mp4)
 
@@ -93,15 +95,13 @@ sudo zypper install ./Noctave-x86_64.rpm
 
 ### Arch Linux and Manjaro
 
-Download the [AppImage](https://github.com/VMadhav007/Noctave/releases/download/v0.1.5/Noctave-x86_64.AppImage). The first command below updates Arch or Manjaro and installs the required packages. The next two install and launch Noctave for your user account.
+Run this once to install the dependencies and download the latest AppImage for your account. No separate download is needed.
 
 ```bash
-sudo pacman -Syu --needed gtk4 curl fuse2
-install -Dm755 ./Noctave-x86_64.AppImage "$HOME/.local/bin/noctave"
-"$HOME/.local/bin/noctave"
+sudo pacman -S --needed gtk4 curl fuse2 && pkg=$(mktemp) && curl -fL https://github.com/VMadhav007/Noctave/releases/latest/download/Noctave-x86_64.AppImage -o "$pkg" && install -Dm755 "$pkg" "$HOME/.local/bin/noctave" && rm -f "$pkg"
 ```
 
-**Update** by repeating the `install` command with the new AppImage. **Remove** by deleting `~/.local/bin/noctave` and any downloaded copy.
+**Launch** with `~/.local/bin/noctave`. **Update** by repeating the command above. **Remove** with `rm ~/.local/bin/noctave`.
 
 ### Other Linux distributions
 
