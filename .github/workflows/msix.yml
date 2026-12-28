@@ -1,0 +1,54 @@
+name: Windows Store MSIX
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - '.github/workflows/msix.yml'
+      - 'packaging/AppxManifest.xml'
+      - 'packaging/msix.ps1'
+      - 'packaging/windows.sh'
+      - 'src/**'
+      - 'assets/**'
+      - 'Cargo.*'
+      - 'build.rs'
+
+permissions:
+  contents: read
+
+jobs:
+  msix:
+    runs-on: windows-latest
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: msys2/setup-msys2@v2
+        with:
+          msystem: UCRT64
+          update: true
+          install: >-
+            mingw-w64-ucrt-x86_64-gcc
+            mingw-w64-ucrt-x86_64-rust
+            mingw-w64-ucrt-x86_64-gtk4
+            mingw-w64-ucrt-x86_64-json-c
+      - name: Build Windows payload
+        id: package
+        shell: msys2 {0}
+        run: bash packaging/windows.sh
+      - name: Pack, validate and test MSIX contents
+        id: store
+        shell: pwsh
+        env:
+          STORE_PACKAGE_NAME: ${{ vars.STORE_PACKAGE_NAME }}
+          STORE_PUBLISHER: ${{ vars.STORE_PUBLISHER }}
+          STORE_PUBLISHER_DISPLAY_NAME: ${{ vars.STORE_PUBLISHER_DISPLAY_NAME }}
+          STORE_DISPLAY_NAME: ${{ vars.STORE_DISPLAY_NAME }}
+        run: ./packaging/msix.ps1 -Payload '${{ steps.package.outputs.folder }}'
+      - uses: actions/upload-artifact@v4
+        if: steps.store.outputs.ready == 'true' && github.ref == 'refs/heads/main'
+        with:
+          name: Noctave-Store-x64-${{ github.run_number }}
+          path: target/Noctave-x64.msix
+          if-no-files-found: error
