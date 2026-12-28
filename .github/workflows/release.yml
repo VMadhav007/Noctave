@@ -13,9 +13,14 @@ jobs:
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v4
-      - run: sudo apt-get update && sudo apt-get install -y --no-install-recommends libgtk-4-dev libjson-c-dev rpm desktop-file-utils
+      - run: sudo apt-get update && sudo apt-get install -y --no-install-recommends libgtk-4-dev libjson-c-dev rpm desktop-file-utils dbus-daemon python3-dbus python3-gi
       - run: cargo fetch --locked
       - run: cargo test --locked
+      - name: Verify playback controls on a private MPRIS bus
+        run: |
+          test_bin=$(find target/debug/deps -type f -executable -name 'noctave-*' -print -quit)
+          test -n "$test_bin"
+          dbus-run-session -- /usr/bin/python3 tests/mpris.py "$test_bin"
       - run: bash packaging/linux-release.sh
       - uses: actions/upload-artifact@v4
         with:

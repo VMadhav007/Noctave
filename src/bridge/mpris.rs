@@ -40,6 +40,7 @@ unsafe extern "C" {
     fn g_variant_get_child_value(v: Ptr, i: usize) -> Ptr;
     fn g_variant_n_children(v: Ptr) -> usize;
     fn g_variant_get_string(v: Ptr, len: *mut usize) -> Str;
+    fn g_variant_get_uint64(v: Ptr) -> u64;
     fn g_variant_get_int64(v: Ptr) -> i64;
     fn g_variant_get_boolean(v: Ptr) -> i32;
     fn g_variant_get_double(v: Ptr) -> f64;
@@ -87,9 +88,14 @@ impl Value {
             .is_some_and(|v| unsafe { g_variant_get_boolean(v.0) != 0 })
     }
     fn millis(&self, key: &CStr) -> u64 {
-        self.get(key, c"x").map_or(0, |v| unsafe {
-            g_variant_get_int64(v.0).max(0) as u64 / 1000
-        })
+        // MPRIS specifies signed microseconds. Spotify also uses uint64 for length.
+        let micros = if let Some(v) = self.get(key, c"x") {
+            unsafe { g_variant_get_int64(v.0).max(0) as u64 }
+        } else {
+            self.get(key, c"t")
+                .map_or(0, |v| unsafe { g_variant_get_uint64(v.0) })
+        };
+        micros / 1000
     }
 }
 
@@ -309,6 +315,7 @@ fn fixture_controls() {
     assert_eq!(read().clock.position, 7777);
     send(Control::Next);
     assert_ne!(first.key, read().key);
+    assert_eq!(read().clock.duration, 151500);
     assert!(read().seek);
     send(Control::Seek(12345));
     assert_eq!(read().clock.position, 12345);

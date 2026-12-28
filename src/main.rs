@@ -1464,6 +1464,12 @@ extern "C" fn key(_: Handle, value: c_uint, _: c_uint, modifiers: c_uint, _: Han
             0xFF1B if app.fullscreen() => Action::Fullscreen,
             0x6F | 0x4F if modifiers & 4 != 0 => Action::Open,
             0x6d | 0x4d => Action::Menu,
+            0xFF51 if modifiers & 4 != 0 => Action::Prev,
+            0xFF53 if modifiers & 4 != 0 => Action::Next,
+            0xFF50 => {
+                app.perform(Action::Seek, Some(0));
+                return (1, None);
+            }
             0xFF51 | 0xFF53 => {
                 let position = app.state.position(Instant::now());
                 let seek = if value == 0xFF51 {
@@ -1670,7 +1676,7 @@ fn launch() -> Result<(), String> {
             }
             Some("--help" | "-h") => {
                 println!(
-                    "Noctave — kinetic lyrics for Windows and Linux\n\nUsage: noctave [--live] [--offline] [--lrc FILE] [--cover IMAGE] [--constellation | --space | --poster | --pop | --orbit | --aura | --ink | --pulse] [--reduce-motion]\n       noctave --snapshot FILE.png [--constellation | --space | --poster | --pop | --orbit | --aura | --ink | --pulse]\n\nSpace  Play/pause     ←/→  Seek 5 seconds     F11  Fullscreen\nCtrl+O Open LRC       M    Appearance menu"
+                    "Noctave — kinetic lyrics for Windows and Linux\n\nUsage: noctave [--live] [--offline] [--lrc FILE] [--cover IMAGE] [--constellation | --space | --poster | --pop | --orbit | --aura | --ink | --pulse] [--reduce-motion]\n       noctave --snapshot FILE.png [--constellation | --space | --poster | --pop | --orbit | --aura | --ink | --pulse]\n\nSpace  Play/pause     ←/→  Seek 5 seconds     F11  Fullscreen\nCtrl+←/→  Previous/next     Home  Seek to start\nCtrl+O Open LRC       M    Appearance menu"
                 );
                 return Ok(());
             }

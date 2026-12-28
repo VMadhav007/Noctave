@@ -2121,7 +2121,7 @@ impl Renderer {
         };
         self.label(c, &total, track.right() + 12., y - 8., time);
         let hovered = (f.hover == Some(Action::Seek) || f.pressed == Some(Action::Seek)) && f.seek;
-        let thickness = if hovered { 4. } else { 2. };
+        let thickness = if hovered { 6. } else { 3. };
         let bar = Rect::new(track.x, y - thickness / 2., track.w, thickness);
         c.panel(bar, 0., rgba(0xffffff, 0.24), None);
         if f.duration > 0 {
@@ -2129,7 +2129,9 @@ impl Renderer {
             if fill > 0. {
                 c.panel(Rect::new(bar.x, bar.y, fill, thickness), 0., ACCENT, None);
             }
-            c.dot(track.x + fill, y, if hovered { 6. } else { 4. }, WHITE);
+            if f.seek {
+                c.dot(track.x + fill, y, if hovered { 8. } else { 5. }, WHITE);
+            }
         }
         if f.focus == Some(Action::Seek) {
             c.rounded(Rect::new(track.x - 8., y - 10., track.w + 16., 20.), 10.);

@@ -30,7 +30,7 @@ class Player(dbus.service.Object):
                 "xesam:artist": dbus.Array(["Artist", "Guest"], signature="s"),
                 "xesam:album": "Album",
                 "mpris:trackid": (dbus.ObjectPath if self.index == 1 else dbus.String)(f"/track/{self.index}"),
-                "mpris:length": dbus.Int64(180000000),
+                "mpris:length": dbus.Int64(180000000) if self.index == 1 else dbus.UInt64(151500000),
             }, signature="sv"),
         )
 
