@@ -18,7 +18,7 @@ jobs:
       - run: cargo test --locked
       - name: Verify playback controls on a private MPRIS bus
         run: |
-          test_bin=$(find target/debug/deps -type f -executable -name 'noctave-*' -print -quit)
+          test_bin=$(cargo test --locked --no-run --message-format=json | jq -r 'select(.reason == "compiler-artifact" and .target.name == "noctave" and .profile.test) | .executable')
           test -n "$test_bin"
           dbus-run-session -- /usr/bin/python3 tests/mpris.py "$test_bin"
       - run: bash packaging/linux-release.sh
