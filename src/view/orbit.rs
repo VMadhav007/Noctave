@@ -64,7 +64,7 @@ fn clouds() -> Surface {
     surface
 }
 
-fn ship(c: &Canvas, r: Rect, t: f64, blue: bool, opacity: f64) {
+fn ship(c: &Canvas, r: Rect, window_height: f64, t: f64, blue: bool, opacity: f64) {
     let unit = r.h.min(r.w * 0.72);
     let phase = if blue { 0. } else { std::f64::consts::PI };
     let x = r.w * (0.74 + 0.085 * (t * 1.43 + phase).sin());
@@ -76,7 +76,20 @@ fn ship(c: &Canvas, r: Rect, t: f64, blue: bool, opacity: f64) {
                 + unit * 0.086 * ((t * 2.25 + phase - u * 4.).sin() - (t * 2.25 + phase).sin()),
         )
     };
-    let path: [_; 33] = std::array::from_fn(|i| point(i as f64 / 32.));
+    // Bend only the far end in windowed mode, where the control strip
+    // would otherwise leave the beams short of the bottom on small windows.
+    let exit = if blue { 0.055 } else { 0.16 };
+    let end = x / r.w - (exit + 0.032 * (t * 1.43 + phase).sin());
+    let extra = if window_height > r.bottom() {
+        (window_height - r.y - point(end).1).max(0.)
+    } else {
+        0.
+    };
+    let path: [_; 33] = std::array::from_fn(|i| {
+        let u = i as f64 / 32.;
+        let (px, py) = point(u);
+        (px, py + extra * (u / end).powi(2))
+    });
     let (beam, core, hull, wing) = if blue {
         (0x92ff28, 0xedffbf, 0x658fff, 0x304798)
     } else {
@@ -180,7 +193,7 @@ impl Renderer {
         });
     }
 
-    pub(super) fn orbit(&mut self, c: &Canvas, r: Rect, f: &Frame<'_>) {
+    pub(super) fn orbit(&mut self, c: &Canvas, r: Rect, window_height: f64, f: &Frame<'_>) {
         let t = if f.reduced {
             0.
         } else {
@@ -188,11 +201,15 @@ impl Renderer {
         };
         let alpha = f.scene_progress;
         c.saved(|| unsafe {
-            c.clip(r);
             cairo_translate(c.0, r.x, r.y);
-            rocks(c, r, t, alpha);
-            ship(c, r, t, false, alpha);
-            ship(c, r, t, true, alpha);
+            let stage = Rect::new(0., 0., r.w, r.h);
+            c.saved(|| {
+                c.clip(stage);
+                rocks(c, r, t, alpha);
+            });
+            ship(c, r, window_height, t, false, alpha);
+            ship(c, r, window_height, t, true, alpha);
+            c.clip(stage);
             let Some((line_index, line)) = f.timeline.and_then(|tl| tl.at(f.position)) else {
                 return;
             };

@@ -13,6 +13,7 @@ use std::ffi::{CStr, CString, OsStr, c_int, c_uint};
 use std::os::unix::ffi::OsStrExt;
 use std::path::{Path, PathBuf};
 use std::ptr;
+use std::rc::Rc;
 use std::time::Instant;
 use timeline::{AuraToken, Clock, Timeline};
 use view::{
@@ -100,8 +101,8 @@ struct State {
     local: Option<LocalLyrics>,
     online: Option<Timeline>,
     playback: Option<Box<Playback>>,
-    artwork: Option<(String, Vec<u8>)>,
-    cover: Option<Vec<u8>>,
+    artwork: Option<Rc<view::Cover>>,
+    cover: Option<Rc<view::Cover>>,
     bridge: Option<Bridge>,
     clock: Clock,
     reduced: bool,
@@ -114,6 +115,21 @@ struct State {
 }
 
 impl State {
+    fn reveal_bars(&mut self, now: Instant) {
+        self.header.reveal(now);
+        self.dock.reveal(now);
+    }
+
+    fn reveal_at_edge(&mut self, x: f64, y: f64, width: i32, height: i32, now: Instant) -> bool {
+        let height = f64::from(height);
+        let inside = (0.0..f64::from(width)).contains(&x) && (0.0..height).contains(&y);
+        let edge = inside && (y < TITLE_BAR_HEIGHT || y >= height - view::FOOTER_HEIGHT);
+        if edge {
+            self.reveal_bars(now);
+        }
+        edge
+    }
+
     fn new(reduced: bool) -> Self {
         let clock = Clock {
             correction: 0,
@@ -154,7 +170,7 @@ impl State {
 
     fn connect_live(&mut self, online: bool) {
         self.message = "Looking for a desktop player…";
-        self.bridge = Some(Bridge::connect(wake, online));
+        self.bridge = Some(Bridge::connect(wake, online, self.cover.is_none()));
     }
 
     fn position(&self, now: Instant) -> u64 {
@@ -220,16 +236,17 @@ impl State {
         {
             // A clock-only sample usually confirms the existing projection.
             // Keep the frame clock and retained GTK layers intact in that case.
-            let playback_event = matches!(event, Event::Playback(_));
-            redraw |= !playback_event;
+            redraw |= !matches!(event, Event::Playback(_) | Event::Artwork(..));
             match event {
                 Event::Artwork(key, uri, bytes) => {
-                    if self
-                        .playback
-                        .as_ref()
-                        .is_some_and(|playback| playback.key == key && playback.artwork == uri)
+                    if self.cover.is_none()
+                        && self
+                            .playback
+                            .as_ref()
+                            .is_some_and(|playback| playback.key == key && playback.artwork == uri)
                     {
-                        self.artwork = Some((uri, bytes));
+                        self.artwork = view::Cover::decode(&bytes);
+                        redraw = true;
                     }
                 }
                 Event::Playback(playback) => redraw |= self.update_playback(playback),
@@ -504,11 +521,7 @@ impl State {
         };
         let timeline = self.selected_timeline();
         Frame {
-            artwork: self.cover.as_deref().map(|bytes| ("", bytes)).or_else(|| {
-                self.artwork
-                    .as_ref()
-                    .map(|(key, bytes)| (key.as_str(), bytes.as_slice()))
-            }),
+            artwork: self.cover.as_ref().or(self.artwork.as_ref()),
             mode: self.mode,
             appearance: Appearance {
                 font: match (self.mode, self.appearance.font) {
@@ -745,6 +758,7 @@ struct App {
     last_background_frame: Option<u64>,
     main_loop: Handle,
     timer: u32,
+    release_timer: u32,
     tick: u32,
     lyric_time: Instant,
     visible: bool,
@@ -758,9 +772,24 @@ fn with_app<T>(action: impl FnOnce(&mut App) -> T) -> Option<T> {
 }
 
 impl App {
+    fn schedule_buffer_release(&mut self) {
+        unsafe {
+            if self.release_timer != 0 {
+                g_source_remove(self.release_timer);
+            }
+            // Let GTK replace old snapshots and wait out any resize or
+            // style transition before releasing temporary pixel buffers.
+            self.release_timer = g_timeout_add(650, release_buffers, ptr::null_mut());
+        }
+    }
+
     fn repaint(&mut self) {
         let now = Instant::now();
-        self.was_playing = self.state.playing(now);
+        let playing = self.state.playing(now);
+        if self.was_playing && !playing {
+            self.schedule_buffer_release();
+        }
+        self.was_playing = playing;
         unsafe {
             gtk_widget_queue_draw(self.chrome);
         }
@@ -789,8 +818,7 @@ impl App {
         let fullscreen = self.fullscreen();
         if fullscreen != self.was_fullscreen {
             self.was_fullscreen = fullscreen;
-            self.state.header.reveal(now);
-            self.state.dock.reveal(now);
+            self.state.reveal_bars(now);
         }
         let active = [self.state.focus, self.state.pressed];
         let reduced = self.state.reduced;
@@ -993,7 +1021,7 @@ impl App {
     fn perform(&mut self, action: Action, seek: Option<u64>) {
         let menu_was_open = self.state.appearance.menu_open;
         if action.is_playback() {
-            self.state.dock.reveal(Instant::now());
+            self.state.reveal_bars(Instant::now());
         }
         match action {
             Action::Fullscreen => unsafe {
@@ -1131,6 +1159,19 @@ extern "C" fn redraw(_: Handle) -> c_int {
     0
 }
 
+extern "C" fn release_buffers(_: Handle) -> c_int {
+    with_app(|app| {
+        app.release_timer = 0;
+        // glibc otherwise holds onto the large temporary allocations from
+        // decoding and rescaling album art. Never trim in the animation loop.
+        #[cfg(all(target_os = "linux", target_env = "gnu"))]
+        unsafe {
+            malloc_trim(0);
+        }
+    });
+    0
+}
+
 fn wake() {
     unsafe {
         g_idle_add(update, ptr::null_mut());
@@ -1156,6 +1197,9 @@ extern "C" fn draw_chrome(_: Handle, cr: Handle, width: c_int, height: c_int, _:
         };
         let frame = app.state.frame(now, app.fullscreen());
         app.renderer.draw_chrome(cr, width, height, &frame);
+        if app.renderer.take_resize_or_reload() {
+            app.schedule_buffer_release();
+        }
     });
 }
 
@@ -1221,6 +1265,7 @@ extern "C" fn surface_state(surface: Handle, _: Handle, _: Handle) {
         } else {
             app.stop_timer();
             app.stop_tick();
+            app.schedule_buffer_release();
         }
     });
 }
@@ -1394,16 +1439,7 @@ extern "C" fn motion(_: Handle, x: f64, y: f64, _: Handle) {
                 gtk_widget_queue_draw(app.progress);
             }
         }
-        let inside = x >= 0. && x < w as f64 && y >= 0. && y < h as f64;
-        let top = inside && y < TITLE_BAR_HEIGHT;
-        let bottom = inside && y >= h as f64 - view::FOOTER_HEIGHT;
-        let now = Instant::now();
-        if top {
-            app.state.header.reveal(now);
-        }
-        if bottom {
-            app.state.dock.reveal(now);
-        }
+        let at_edge = app.state.reveal_at_edge(x, y, w, h, Instant::now());
         let hover = app
             .input_geometry(w, h)
             .hit(x, y)
@@ -1422,7 +1458,7 @@ extern "C" fn motion(_: Handle, x: f64, y: f64, _: Handle) {
                 );
             }
         }
-        if top || bottom || hover_changed {
+        if at_edge || hover_changed {
             if hover_changed {
                 unsafe {
                     gtk_widget_queue_draw(app.header_layer);
@@ -1610,6 +1646,7 @@ fn run(state: State) -> Result<(), String> {
             last_background_frame: None,
             main_loop,
             timer: 0,
+            release_timer: 0,
             tick: 0,
             lyric_time: Instant::now(),
             visible: true,
@@ -1630,6 +1667,9 @@ fn run(state: State) -> Result<(), String> {
         if let Some(mut app) = APP.take() {
             app.stop_timer();
             app.stop_tick();
+            if app.release_timer != 0 {
+                g_source_remove(app.release_timer);
+            }
         }
         g_main_loop_unref(main_loop);
     }
@@ -1702,10 +1742,10 @@ fn launch() -> Result<(), String> {
         if bytes.len() > view::MAX_COVER {
             return Err("Cover exceeds 15 MiB.".into());
         }
-        if !view::valid_cover(&bytes) {
-            return Err(format!("Cannot decode cover image {}.", path.display()));
-        }
-        state.cover = Some(bytes);
+        state.cover = Some(
+            view::Cover::decode(&bytes)
+                .ok_or_else(|| format!("Cannot decode cover image {}.", path.display()))?,
+        );
     }
     if let Some(path) = snapshot {
         #[cfg(unix)]
@@ -1811,6 +1851,32 @@ mod style_tests {
         state.reduced = true;
         state.show_scene(Mode::Space, midway);
         assert_eq!(state.tab_position(midway), Mode::Space.tab_index());
+    }
+
+    #[test]
+    fn either_edge_reveals_both_bars_on_the_same_deadline() {
+        let mut state = State::new(false);
+        let mut now = state.clock.anchor + DOCK_HIDE_DELAY;
+        for y in [0., 539.] {
+            for bar in [&mut state.header, &mut state.dock] {
+                bar.update(now, false, false);
+            }
+            now += DOCK_ANIMATION;
+            assert!(state.reveal_at_edge(360., y, 740, 540, now));
+            let deadline = now + DOCK_HIDE_DELAY;
+            for bar in [&mut state.header, &mut state.dock] {
+                bar.update(now, false, false);
+                assert_eq!(bar.hide_after, deadline);
+                assert_eq!(bar.visibility(now, false), 0.);
+                assert_eq!(bar.visibility(now + DOCK_ANIMATION, false), 1.);
+            }
+            for (x, y) in [(360., 270.), (-1., -1.), (740., 0.), (0., 540.)] {
+                assert!(!state.reveal_at_edge(x, y, 740, 540, deadline));
+            }
+            assert_eq!(state.header.hide_after, deadline);
+            assert_eq!(state.dock.hide_after, deadline);
+            now = deadline;
+        }
     }
 
     #[test]

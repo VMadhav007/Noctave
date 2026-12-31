@@ -6,6 +6,11 @@ pub type DrawFn = extern "C" fn(Handle, Handle, c_int, c_int, Handle);
 pub type SourceFn = extern "C" fn(Handle) -> c_int;
 pub type DestroyFn = extern "C" fn(Handle);
 
+#[cfg(all(target_os = "linux", target_env = "gnu"))]
+unsafe extern "C" {
+    pub fn malloc_trim(pad: usize) -> c_int;
+}
+
 #[cfg(unix)]
 #[link(name = "libfontconfig.so.1", kind = "dylib", modifiers = "+verbatim")]
 unsafe extern "C" {

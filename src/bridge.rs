@@ -97,7 +97,7 @@ pub struct Bridge {
     feed: JoinHandle<()>,
 }
 impl Bridge {
-    pub fn connect(wake: fn(), online: bool) -> Self {
+    pub fn connect(wake: fn(), online: bool, player_art: bool) -> Self {
         let (events, receiver) = mpsc::sync_channel(4);
         let (commands, controls) = mpsc::sync_channel(8);
         let (lookup, queries) = Latest::<Query>::channel();
@@ -125,13 +125,19 @@ impl Bridge {
                 if let Some(state) = state {
                     preferred.clone_from(&state.player);
                     disconnected = false;
-                    let job = (state.key.clone(), state.artwork.clone());
+                    // A manual --cover replaces player art for the whole session.
+                    // Avoid copying even the URI on unchanged clock samples.
+                    let job = (player_art
+                        && last_art
+                            .as_ref()
+                            .is_none_or(|(key, uri)| *key != state.key || *uri != state.artwork))
+                    .then(|| (state.key.clone(), state.artwork.clone()));
                     let playing = state.playing;
                     if notify.send(Event::Playback(Box::new(state))).is_err() {
                         break;
                     }
                     wake();
-                    if last_art.as_ref() != Some(&job) {
+                    if let Some(job) = job {
                         if !job.1.is_empty() {
                             art.submit(job.clone())
                         }
@@ -159,21 +165,23 @@ impl Bridge {
                 }
             }
         });
-        let notify = events.clone();
-        let stop = stopped.clone();
-        thread::spawn(move || {
-            for (key, uri) in covers {
-                if stop.load(Ordering::Relaxed) {
-                    break;
-                }
-                if let Some(bytes) = load_artwork(&uri, online) {
-                    if notify.send(Event::Artwork(key, uri, bytes)).is_err() {
+        if player_art {
+            let notify = events.clone();
+            let stop = stopped.clone();
+            thread::spawn(move || {
+                for (key, uri) in covers {
+                    if stop.load(Ordering::Relaxed) {
                         break;
                     }
-                    wake();
+                    if let Some(bytes) = load_artwork(&uri, online) {
+                        if notify.send(Event::Artwork(key, uri, bytes)).is_err() {
+                            break;
+                        }
+                        wake();
+                    }
                 }
-            }
-        });
+            });
+        }
         let notify = events.clone();
         let stop = stopped.clone();
         thread::spawn(move || {

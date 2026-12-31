@@ -2,28 +2,28 @@
 
 Follow synchronized lyrics, change the look of each line, and control your desktop music player on Windows and Linux.
 
-[![Download for Windows (.exe)](launch/github/download-windows.svg)](https://github.com/VMadhav007/Noctave/releases/download/v0.1.7/Noctave-Setup.exe) [![Linux downloads](launch/github/download-linux.svg)](#linux)
+[![Download for Windows (.exe)](launch/github/download-windows.svg)](https://github.com/VMadhav007/Noctave/releases/download/v0.1.8/Noctave-Setup.exe) [![Linux downloads](launch/github/download-linux.svg)](#linux)
 
-[Launch film](https://github.com/VMadhav007/Noctave/releases/download/v0.1.5/Noctave-Launch.mp4) · [Playback](#playback) · [Nine lyric styles](#lyric-styles)
+[Launch film](https://github.com/VMadhav007/Noctave/releases/download/v0.1.8/Noctave-1080p60.mp4) · [Playback](#playback) · [Nine lyric styles](#lyric-styles)
 
-[![Download the Noctave launch film featuring Afterglow](launch/github/social-preview.jpg)](https://github.com/VMadhav007/Noctave/releases/download/v0.1.5/Noctave-Launch.mp4)
+[![Download the Noctave launch film](launch/github/launch-film.png)](https://github.com/VMadhav007/Noctave/releases/download/v0.1.8/Noctave-1080p60.mp4)
 
-[Download the launch film](https://github.com/VMadhav007/Noctave/releases/download/v0.1.5/Noctave-Launch.mp4) · MP4, 39 MB
+[Download the launch film](https://github.com/VMadhav007/Noctave/releases/download/v0.1.8/Noctave-1080p60.mp4) · MP4, 1080p60, 80 seconds, 132 MB
 
 ## Install
 
 Choose one download for an **Intel or AMD 64-bit** computer. Each guide includes removal instructions. Close Noctave before updating or uninstalling.
 
-| System | Direct download · v0.1.7 | Guide |
+| System | Direct download · v0.1.8 | Guide |
 | --- | --- | --- |
-| Windows 10 (1809+) and 11 | [Installer (.exe)](https://github.com/VMadhav007/Noctave/releases/download/v0.1.7/Noctave-Setup.exe) · [Portable (.zip)](https://github.com/VMadhav007/Noctave/releases/download/v0.1.7/Noctave-Windows-x64.zip) | [Windows](#windows) |
-| Ubuntu 24.04+ and Debian 13+ | [DEB](https://github.com/VMadhav007/Noctave/releases/download/v0.1.7/Noctave-amd64.deb) | [APT](#ubuntu-and-debian) |
-| Fedora | [RPM](https://github.com/VMadhav007/Noctave/releases/download/v0.1.7/Noctave-x86_64.rpm) | [DNF](#fedora) |
-| openSUSE Tumbleweed | [RPM](https://github.com/VMadhav007/Noctave/releases/download/v0.1.7/Noctave-x86_64.rpm) | [Zypper](#opensuse-tumbleweed) |
-| Arch Linux and Manjaro | [AppImage](https://github.com/VMadhav007/Noctave/releases/download/v0.1.7/Noctave-x86_64.AppImage) | [Arch and Manjaro](#arch-linux-and-manjaro) |
-| Other Linux distributions | [AppImage](https://github.com/VMadhav007/Noctave/releases/download/v0.1.7/Noctave-x86_64.AppImage) | [AppImage](#other-linux-distributions) |
+| Windows 10 (1809+) and 11 | [Installer (.exe)](https://github.com/VMadhav007/Noctave/releases/download/v0.1.8/Noctave-Setup.exe) · [Portable (.zip)](https://github.com/VMadhav007/Noctave/releases/download/v0.1.8/Noctave-Windows-x64.zip) | [Windows](#windows) |
+| Ubuntu 24.04+ and Debian 13+ | [DEB](https://github.com/VMadhav007/Noctave/releases/download/v0.1.8/Noctave-amd64.deb) | [APT](#ubuntu-and-debian) |
+| Fedora | [RPM](https://github.com/VMadhav007/Noctave/releases/download/v0.1.8/Noctave-x86_64.rpm) | [DNF](#fedora) |
+| openSUSE Tumbleweed | [RPM](https://github.com/VMadhav007/Noctave/releases/download/v0.1.8/Noctave-x86_64.rpm) | [Zypper](#opensuse-tumbleweed) |
+| Arch Linux and Manjaro | [AppImage](https://github.com/VMadhav007/Noctave/releases/download/v0.1.8/Noctave-x86_64.AppImage) | [Arch and Manjaro](#arch-linux-and-manjaro) |
+| Other Linux distributions | [AppImage](https://github.com/VMadhav007/Noctave/releases/download/v0.1.8/Noctave-x86_64.AppImage) | [AppImage](#other-linux-distributions) |
 
-[All releases](https://github.com/VMadhav007/Noctave/releases) · [Linux checksums](https://github.com/VMadhav007/Noctave/releases/download/v0.1.7/SHA256SUMS) · [Build on Windows](#build-on-windows-with-one-command)
+[All releases](https://github.com/VMadhav007/Noctave/releases) · [Linux checksums](https://github.com/VMadhav007/Noctave/releases/download/v0.1.8/SHA256SUMS) · [Build on Windows](#build-on-windows-with-one-command)
 
 ## Windows
 
@@ -32,7 +32,7 @@ Choose one download for an **Intel or AMD 64-bit** computer. Each guide includes
 
 ### Windows installer
 
-1. Download [Noctave-Setup.exe](https://github.com/VMadhav007/Noctave/releases/download/v0.1.7/Noctave-Setup.exe) and run it.
+1. Download [Noctave-Setup.exe](https://github.com/VMadhav007/Noctave/releases/download/v0.1.8/Noctave-Setup.exe) and run it.
 2. Follow the setup wizard. The default location is `%LOCALAPPDATA%\Programs\Noctave`.
 3. Open **Noctave** from the Start menu.
 
@@ -40,7 +40,7 @@ Choose one download for an **Intel or AMD 64-bit** computer. Each guide includes
 
 ### Windows portable
 
-1. Download [Noctave-Windows-x64.zip](https://github.com/VMadhav007/Noctave/releases/download/v0.1.7/Noctave-Windows-x64.zip).
+1. Download [Noctave-Windows-x64.zip](https://github.com/VMadhav007/Noctave/releases/download/v0.1.8/Noctave-Windows-x64.zip).
 2. Right-click the ZIP, choose **Extract All**, and select a new folder.
 3. Open `bin\noctave.exe` inside that folder. Keep the entire extracted folder together.
 
@@ -57,7 +57,7 @@ Get-FileHash .\Noctave-Setup.exe -Algorithm SHA256
 Get-FileHash .\Noctave-Windows-x64.zip -Algorithm SHA256
 ```
 
-Compare the result with the [installer checksum](https://github.com/VMadhav007/Noctave/releases/download/v0.1.7/Noctave-Setup.exe.sha256) or [ZIP checksum](https://github.com/VMadhav007/Noctave/releases/download/v0.1.7/Noctave-Windows-x64.zip.sha256). If they differ, discard the file and download it again. A matching hash confirms file integrity only.
+Compare the result with the [installer checksum](https://github.com/VMadhav007/Noctave/releases/download/v0.1.8/Noctave-Setup.exe.sha256) or [ZIP checksum](https://github.com/VMadhav007/Noctave/releases/download/v0.1.8/Noctave-Windows-x64.zip.sha256). If they differ, discard the file and download it again. A matching hash confirms file integrity only.
 
 ## Linux
 
@@ -65,7 +65,7 @@ These builds require glibc 2.39 or newer. Open a terminal in the folder containi
 
 ### Ubuntu and Debian
 
-[Download Noctave-amd64.deb](https://github.com/VMadhav007/Noctave/releases/download/v0.1.7/Noctave-amd64.deb) and install it with the following command.
+[Download Noctave-amd64.deb](https://github.com/VMadhav007/Noctave/releases/download/v0.1.8/Noctave-amd64.deb) and install it with the following command.
 
 ```bash
 sudo apt install ./Noctave-amd64.deb
@@ -75,7 +75,7 @@ sudo apt install ./Noctave-amd64.deb
 
 ### Fedora
 
-[Download Noctave-x86_64.rpm](https://github.com/VMadhav007/Noctave/releases/download/v0.1.7/Noctave-x86_64.rpm) and install it with the following command.
+[Download Noctave-x86_64.rpm](https://github.com/VMadhav007/Noctave/releases/download/v0.1.8/Noctave-x86_64.rpm) and install it with the following command.
 
 ```bash
 sudo dnf install ./Noctave-x86_64.rpm
@@ -85,7 +85,7 @@ sudo dnf install ./Noctave-x86_64.rpm
 
 ### openSUSE Tumbleweed
 
-[Download Noctave-x86_64.rpm](https://github.com/VMadhav007/Noctave/releases/download/v0.1.7/Noctave-x86_64.rpm) and install it with the following command.
+[Download Noctave-x86_64.rpm](https://github.com/VMadhav007/Noctave/releases/download/v0.1.8/Noctave-x86_64.rpm) and install it with the following command.
 
 ```bash
 sudo zypper install ./Noctave-x86_64.rpm
@@ -105,7 +105,7 @@ sudo pacman -S --needed gtk4 curl fuse2 && pkg=$(mktemp) && curl -fL https://git
 
 ### Other Linux distributions
 
-Install GTK 4 and curl through your distribution’s package manager. Download the [AppImage](https://github.com/VMadhav007/Noctave/releases/download/v0.1.7/Noctave-x86_64.AppImage) into a folder you want to keep, then run it there.
+Install GTK 4 and curl through your distribution’s package manager. Download the [AppImage](https://github.com/VMadhav007/Noctave/releases/download/v0.1.8/Noctave-x86_64.AppImage) into a folder you want to keep, then run it there.
 
 ```bash
 chmod +x ./Noctave-x86_64.AppImage
@@ -118,7 +118,7 @@ If FUSE is unavailable, use `./Noctave-x86_64.AppImage --appimage-extract-and-ru
 
 ## Playback
 
-Start a song in Spotify or another supported desktop player, then open Noctave. Move the pointer to the bottom of the window to reveal the controls. Click anywhere on the progress bar or drag the handle and release to seek. The time display previews your target while you drag.
+Start a song in Spotify or another supported desktop player, then open Noctave. Move the pointer to either the top or bottom of the window to reveal the top bar and playback controls together. Click anywhere on the progress bar or drag the handle and release to seek. The time display previews your target while you drag.
 
 | Shortcut | Action |
 | --- | --- |
@@ -211,7 +211,7 @@ it. Hardware-backed keys require a different signing integration.
 Protect main and review workflow changes before merging.
 
 Main verifies installed EXE and DLL signatures before distributing signed Windows installers.
-Without signing credentials, automation publishes the portable ZIP and retains the unsigned installer as a workflow artifact. The v0.1.7 release also includes that installer as a separate upload.
+Without signing credentials, automation publishes the portable ZIP and retains the unsigned installer as a workflow artifact. The v0.1.8 release also includes that installer as a separate upload.
 The ZIP has a separate SHA256 file and is published after the Linux release.
 If signing fails, the Windows job fails but Linux can still publish.
 Retrying the same commit can add a signed installer and its own checksum.

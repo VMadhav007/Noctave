@@ -326,7 +326,7 @@ fn fixture_controls() {
 
     // Exercise the same queue and capability checks that the dock uses.
     let mut state = crate::State::new(false);
-    state.bridge = Some(super::Bridge::connect(|| {}, false));
+    state.bridge = Some(super::Bridge::connect(|| {}, false, true));
     let wait = |state: &mut crate::State, ready: fn(&Playback) -> bool| {
         let deadline = Instant::now() + std::time::Duration::from_secs(3);
         loop {

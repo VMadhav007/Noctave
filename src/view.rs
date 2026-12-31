@@ -8,6 +8,7 @@ use std::ffi::CString;
 
 use std::path::Path;
 use std::ptr;
+use std::rc::Rc;
 
 #[cfg_attr(
     unix,
@@ -72,7 +73,7 @@ extern "C" fn prepare_cover(loader: Handle, w: i32, h: i32, data: Handle) {
     }
 }
 
-struct Cover(Handle, (u32, u32));
+pub(crate) struct Cover(Handle, (u32, u32));
 const DEFAULT_PALETTE: (u32, u32) = (0xe10600, 0xc8920a);
 
 // Sample two contrasting colors once, from the same decoded image used by GTK.
@@ -116,7 +117,7 @@ fn album_colors(image: Handle) -> (u32, u32) {
     }
 }
 impl Cover {
-    fn decode(bytes: &[u8]) -> Option<Self> {
+    pub(crate) fn decode(bytes: &[u8]) -> Option<Rc<Self>> {
         if bytes.len() > MAX_COVER || bytes.starts_with(b"GIF8") {
             return None;
         }
@@ -153,7 +154,7 @@ impl Cover {
                 && closed != 0
                 && !image.is_null()
                 && allowed_size(gdk_pixbuf_get_width(image), gdk_pixbuf_get_height(image)))
-            .then(|| Self(g_object_ref(image), album_colors(image)));
+            .then(|| Rc::new(Self(g_object_ref(image), album_colors(image))));
             g_object_unref(loader);
             cover
         }
@@ -163,9 +164,6 @@ impl Drop for Cover {
     fn drop(&mut self) {
         unsafe { g_object_unref(self.0) };
     }
-}
-pub fn valid_cover(bytes: &[u8]) -> bool {
-    Cover::decode(bytes).is_some()
 }
 
 type Color = (f64, f64, f64, f64);
@@ -697,7 +695,7 @@ impl Geometry {
 }
 
 pub struct Frame<'a> {
-    pub artwork: Option<(&'a str, &'a [u8])>,
+    pub artwork: Option<&'a Rc<Cover>>,
     pub mode: Mode,
     pub appearance: Appearance,
     pub header_visibility: f64,
@@ -998,6 +996,7 @@ pub struct Renderer {
     size: (i32, i32),
     artwork: std::cell::OnceCell<Surface>,
     sleeve_texture: Option<(i32, Surface)>,
+    resized_or_reloaded: bool,
     wallpaper: Option<(Background, bool, Surface)>,
     poster_cache: Option<poster::Poster>,
     ink_grain: Option<Surface>,
@@ -1008,7 +1007,7 @@ pub struct Renderer {
     frost: Option<LiquidBackdrop>,
     liquid_art: Option<liquid::LiquidArt>,
     lyric_font: LyricFont,
-    cover: Option<(String, Option<Cover>)>,
+    cover: Option<Rc<Cover>>,
 }
 
 impl Renderer {
@@ -1022,6 +1021,7 @@ impl Renderer {
             size: (0, 0),
             artwork: Default::default(),
             sleeve_texture: None,
+            resized_or_reloaded: false,
             wallpaper: None,
             poster_cache: None,
             ink_grain: None,
@@ -1176,6 +1176,7 @@ impl Renderer {
 
     fn geometry(&mut self, width: i32, height: i32, f: &Frame<'_>) -> Geometry {
         if self.active_mode != Some(f.mode) {
+            self.resized_or_reloaded = true;
             self.active_mode = Some(f.mode);
             self.layouts.clear();
             self.poster_cache = None;
@@ -1195,6 +1196,7 @@ impl Renderer {
             self.liquid_art = None;
         }
         if self.size != (width, height) {
+            self.resized_or_reloaded = true;
             self.layouts.clear();
             self.frost = None;
             self.liquid_art = None;
@@ -1239,7 +1241,13 @@ impl Renderer {
                 g.stage
             };
             if matches!(layer, MotionLayer::Lyrics) && f.mode != Mode::Space {
-                c.clip(stage);
+                // Orbit's trails continue behind the transport to the window edge.
+                let clip = if f.mode == Mode::Orbit && f.timeline.is_some() {
+                    whole
+                } else {
+                    stage
+                };
+                c.clip(clip);
             }
             match layer {
                 MotionLayer::Rim(side) => {
@@ -1276,17 +1284,18 @@ impl Renderer {
         });
     }
 
+    fn sync_artwork(&mut self, f: &Frame<'_>) {
+        if self.cover.as_ref().map(Rc::as_ptr) != f.artwork.map(Rc::as_ptr) {
+            self.invalidate_cover();
+            self.artwork.take();
+            self.cover = f.artwork.cloned();
+        }
+    }
+
     pub fn draw_chrome(&mut self, context: Handle, width: i32, height: i32, f: &Frame<'_>) {
         let c = &Canvas(context);
         let g = self.geometry(width, height, f);
-        if let Some((key, bytes)) = f.artwork {
-            if self.cover.as_ref().is_none_or(|(cached, _)| cached != key) {
-                self.invalidate_cover();
-                self.cover = Some((key.to_owned(), Cover::decode(bytes)));
-            }
-        } else if self.cover.take().is_some() {
-            self.invalidate_cover();
-        }
+        self.sync_artwork(f);
         let (w, h) = (f64::from(width), f64::from(height));
         if f.mode.background_slot().is_none() || f.appearance.background != Background::Liquid {
             self.liquid_art = None;
@@ -1383,7 +1392,7 @@ impl Renderer {
         let h = g.stage.bottom() + FOOTER_HEIGHT;
         self.control(c, g, f, Action::Artwork, |renderer, art| {
             // Use an exact thumbnail and reuse the large sleeve across small resizes.
-            let (size, texture) = if matches!(renderer.cover, Some((_, Some(_)))) {
+            let (size, texture) = if renderer.cover.is_some() {
                 let side = if f.scene_progress == 1. {
                     art.w.round() as i32
                 } else {
@@ -1512,7 +1521,7 @@ impl Renderer {
         cover_view: bool,
     ) {
         if background == Background::Midnight {
-            self.wallpaper = None;
+            self.resized_or_reloaded |= self.wallpaper.take().is_some();
             c.source(rgb(0x100e13));
             c.paint();
             return;
@@ -1522,6 +1531,8 @@ impl Renderer {
             .as_ref()
             .is_none_or(|(cached, cover, _)| *cached != background || *cover != cover_view)
         {
+            self.resized_or_reloaded = true;
+            self.wallpaper = None;
             let (w, h) = (f64::from(width), f64::from(height));
             // RGB24 keeps the fully opaque backdrop a straight blit on the CPU.
             let surface = Surface(unsafe { cairo_image_surface_create(1, width, height) });
@@ -1569,18 +1580,20 @@ impl Renderer {
     }
 
     fn album_palette(&self) -> (u32, u32) {
-        self.cover
-            .as_ref()
-            .and_then(|(_, cover)| cover.as_ref())
-            .map_or(DEFAULT_PALETTE, |cover| cover.1)
+        self.cover.as_ref().map_or(DEFAULT_PALETTE, |cover| cover.1)
     }
 
     fn invalidate_cover(&mut self) {
+        self.resized_or_reloaded = true;
         self.frost = None;
         self.liquid_art = None;
         self.sleeve_texture = None;
         self.wallpaper = None;
         self.edge_glow = None;
+    }
+
+    pub(crate) fn take_resize_or_reload(&mut self) -> bool {
+        std::mem::take(&mut self.resized_or_reloaded)
     }
 
     fn fallback_art(&self) -> &Surface {
@@ -1660,7 +1673,7 @@ impl Renderer {
 
     fn set_cover_source(&self, c: &Canvas) {
         unsafe {
-            if let Some((_, Some(cover))) = &self.cover {
+            if let Some(cover) = &self.cover {
                 gdk_cairo_set_source_pixbuf(c.0, cover.0, 0., 0.);
             } else {
                 cairo_set_source_surface(c.0, self.fallback_art().0, 0., 0.);
@@ -1670,7 +1683,7 @@ impl Renderer {
 
     fn cover_dimensions(&self) -> (f64, f64) {
         match &self.cover {
-            Some((_, Some(cover))) => unsafe {
+            Some(cover) => unsafe {
                 (
                     f64::from(gdk_pixbuf_get_width(cover.0)),
                     f64::from(gdk_pixbuf_get_height(cover.0)),
@@ -1737,15 +1750,6 @@ impl Renderer {
         let height = self.layout(f.title, title).h as f64;
         let middle = art.y + art.h / 2.;
         let y = middle - height / 2. - 14.;
-        waveform(c, x + 8., y - 20., WHITE);
-        let tag = if f.playing {
-            "Now playing"
-        } else if f.duration > 0 {
-            "Paused"
-        } else {
-            "Standby"
-        };
-        self.label(c, tag, x + 26., y - 30., Type::new(11, 14, CHROME_TEXT));
         self.label(c, f.title, x - 2., y, title);
         self.label(
             c,
@@ -1958,7 +1962,7 @@ impl Renderer {
         if !matches!(f.mode, Mode::Space | Mode::Constellation) && (trail || f.timeline.is_some()) {
             if !trail && f.scene_progress > 0. {
                 match f.mode {
-                    Mode::Orbit => self.orbit(c, rect, f),
+                    Mode::Orbit => self.orbit(c, rect, window_height, f),
                     Mode::Aura => self.aura(c, rect, f),
                     Mode::Poster => self.poster(c, rect, f),
                     Mode::Pop => self.pop(c, rect, f),
@@ -2270,6 +2274,25 @@ mod player_tests {
     }
 
     #[test]
+    fn renderer_shares_decoded_artwork_and_releases_the_previous_image() {
+        let mut state = crate::State::new(false);
+        let mut renderer = Renderer::new();
+        renderer.fallback_art();
+        assert!(renderer.artwork.get().is_some());
+
+        state.artwork = Cover::decode(b"P6\n1 1\n255\n\xff\x00\x00");
+        let image = state.artwork.as_ref().unwrap();
+        let original = Rc::downgrade(image);
+        renderer.sync_artwork(&state.frame(state.clock.anchor, false));
+        assert!(Rc::ptr_eq(renderer.cover.as_ref().unwrap(), image));
+        assert!(renderer.artwork.get().is_none());
+
+        state.artwork = None;
+        renderer.sync_artwork(&state.frame(state.clock.anchor, false));
+        assert!(original.upgrade().is_none());
+    }
+
+    #[test]
     fn switching_styles_drops_inactive_render_buffers() {
         let mut renderer = Renderer::new();
         let mut state = crate::State::new(false);
@@ -2303,6 +2326,33 @@ mod player_tests {
             assert_eq!(renderer.poster_cache.is_some(), mode == Mode::Poster);
             assert_eq!(renderer.liquid_art.is_some(), mode == Mode::Poster);
             assert_eq!(renderer.wallpaper.is_some(), mode == Mode::Sleeve);
+        }
+    }
+
+    #[test]
+    fn orbit_trails_reach_the_bottom_of_the_compact_window() {
+        let mut state = crate::State::new(false);
+        state.online = Some(Timeline::demo());
+        state.show_scene(Mode::Orbit, state.clock.anchor);
+        state.scene_from = 1.;
+        let mut frame = state.frame(state.clock.anchor, false);
+        let mut renderer = Renderer::new();
+        for position in [0, 2100, 19400, 29700] {
+            frame.position = position;
+            let image = Surface::image(740, 540);
+            image.draw(|c| renderer.draw_motion(c.0, 740, 540, &frame, MotionLayer::Lyrics));
+            let row = unsafe {
+                cairo_surface_flush(image.0);
+                let stride = cairo_image_surface_get_stride(image.0) as usize;
+                let data = cairo_image_surface_get_data(image.0);
+                assert!(!data.is_null());
+                std::slice::from_raw_parts(data.add(539 * stride).cast::<u32>(), 740)
+            };
+            let beams = row
+                .windows(2)
+                .filter(|pair| pair[0] >> 24 == 0 && pair[1] >> 24 != 0)
+                .count();
+            assert_eq!(beams, 2, "trails at {position} ms");
         }
     }
 
@@ -2418,10 +2468,8 @@ mod player_tests {
         let mut frame = state.frame(state.clock.anchor, true);
         frame.dock_visibility = 0.;
         frame.header_visibility = 0.;
-        frame.artwork = Some((
-            "bands",
-            b"P6\n1 3\n255\n\xff\x00\x00\x00\xff\x00\x00\x00\xff",
-        ));
+        let bands = Cover::decode(b"P6\n1 3\n255\n\xff\x00\x00\x00\xff\x00\x00\x00\xff").unwrap();
+        frame.artwork = Some(&bands);
         let mut renderer = Renderer::new();
         let screen = Surface::image(960, 540);
         screen.draw(|c| renderer.draw_chrome(c.0, 960, 540, &frame));
@@ -2513,9 +2561,11 @@ mod player_tests {
                 *pixels.add(270 * 740 + 370)
             }
         };
-        f.artwork = Some(("red", b"P6\n1 1\n255\n\xff\x00\x00"));
+        let red_cover = Cover::decode(b"P6\n1 1\n255\n\xff\x00\x00").unwrap();
+        let blue_cover = Cover::decode(b"P6\n1 1\n255\n\x00\x00\xff").unwrap();
+        f.artwork = Some(&red_cover);
         let red = center(&f);
-        f.artwork = Some(("blue", b"P6\n1 1\n255\n\x00\x00\xff"));
+        f.artwork = Some(&blue_cover);
         let blue = center(&f);
         assert!((red >> 16 & 255) > (red & 255) + 50);
         assert!((blue & 255) > (blue >> 16 & 255) + 50);
