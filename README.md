@@ -2,13 +2,9 @@
 
 Follow synchronized lyrics, change the look of each line, and control your desktop music player on Windows and Linux.
 
-[![Download for Windows (.exe)](launch/github/download-windows.svg)](https://github.com/VMadhav007/Noctave/releases/download/v0.1.8/Noctave-Setup.exe) [![Linux downloads](launch/github/download-linux.svg)](#linux)
+[![Download for Windows (.exe)](docs/images/download-windows.svg)](https://github.com/VMadhav007/Noctave/releases/download/v0.1.8/Noctave-Setup.exe) [![Linux downloads](docs/images/download-linux.svg)](#linux)
 
-[Launch film](https://github.com/VMadhav007/Noctave/releases/download/v0.1.8/Noctave-1080p60.mp4) · [Playback](#playback) · [Nine lyric styles](#lyric-styles)
-
-[![Download the Noctave launch film](launch/github/launch-film.png)](https://github.com/VMadhav007/Noctave/releases/download/v0.1.8/Noctave-1080p60.mp4)
-
-[Download the launch film](https://github.com/VMadhav007/Noctave/releases/download/v0.1.8/Noctave-1080p60.mp4) · MP4, 1080p60, 80 seconds, 132 MB
+[Playback](#playback) · [Nine lyric styles](#lyric-styles)
 
 ## Install
 
@@ -140,11 +136,11 @@ Move the pointer to the top to choose Cover, Poster, Constellation, Space, Pop, 
 
 | Cover | Poster | Constellation |
 | --- | --- | --- |
-| [![Cover lyric style](launch/github/cover.png)](launch/github/cover.png) | [![Poster lyric style](launch/github/poster.png)](launch/github/poster.png) | [![Constellation lyric style](launch/github/constellation.png)](launch/github/constellation.png) |
+| [![Cover lyric style](docs/images/cover.png)](docs/images/cover.png) | [![Poster lyric style](docs/images/poster.png)](docs/images/poster.png) | [![Constellation lyric style](docs/images/constellation.png)](docs/images/constellation.png) |
 | **Space** | **Pop** | **Orbit** |
-| [![Space lyric style](launch/github/space.png)](launch/github/space.png) | [![Pop lyric style](launch/github/pop.png)](launch/github/pop.png) | [![Orbit lyric style](launch/github/orbit.png)](launch/github/orbit.png) |
+| [![Space lyric style](docs/images/space.png)](docs/images/space.png) | [![Pop lyric style](docs/images/pop.png)](docs/images/pop.png) | [![Orbit lyric style](docs/images/orbit.png)](docs/images/orbit.png) |
 | **Aura** | **Ink** | **Pulse** |
-| [![Aura lyric style](launch/github/aura.png)](launch/github/aura.png) | [![Ink lyric style](launch/github/ink.png)](launch/github/ink.png) | [![Pulse lyric style](launch/github/pulse.png)](launch/github/pulse.png) |
+| [![Aura lyric style](docs/images/aura.png)](docs/images/aura.png) | [![Ink lyric style](docs/images/ink.png)](docs/images/ink.png) | [![Pulse lyric style](docs/images/pulse.png)](docs/images/pulse.png) |
 
 [Back to downloads](#install)
 
