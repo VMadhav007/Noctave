@@ -167,41 +167,6 @@ If WinGet is unavailable, install [MSYS2](https://www.msys2.org/) first.
 For a custom location, append `-MsysRoot "D:\msys64"` to the command.
 Open `bin\noctave.exe` inside the portable folder printed at the end of the build.
 
-### Submit Noctave to the Microsoft Store
-
-1. [Register in Partner Center](https://learn.microsoft.com/en-us/windows/apps/publish/whats-new-individual-developer),
-   complete verification and reserve a Windows app name using the **MSIX** submission path.
-2. In **Product management → Product identity**, copy these values exactly into
-   [GitHub Actions repository variables](https://github.com/VMadhav007/Noctave/settings/variables/actions).
-   These are public manifest fields. No signing key or Microsoft login is needed in GitHub.
-
-   | Repository variable | Partner Center value |
-   | --- | --- |
-   | `STORE_PACKAGE_NAME` | Package/Identity/Name |
-   | `STORE_PUBLISHER` | Package/Identity/Publisher including the CN= prefix |
-   | `STORE_PUBLISHER_DISPLAY_NAME` | Package/Properties/PublisherDisplayName |
-   | `STORE_DISPLAY_NAME` | Optional reserved display name if different from Noctave |
-
-3. Open [Windows Store MSIX](https://github.com/VMadhav007/Noctave/actions/workflows/msix.yml)
-   and choose **Run workflow** on **main**. Without identity variables, it validates
-   a test package and skips artifact upload. A partial configuration fails.
-4. Download the **Noctave-Store-x64** artifact from the completed run, extract the ZIP,
-   and upload **Noctave-x64.msix** under **Packages** in a new Partner Center submission.
-   Version numbers use `1.0.<workflow run number>.0`. Start a new run for each update.
-5. Complete the listing, screenshots, privacy disclosures, age ratings, availability and
-   certification notes. Explain that `runFullTrust` launches the native Rust/GTK desktop
-   process at user privilege, `globalMediaControl` accesses the active media session for
-   playback and metadata, and internet access supports lyric lookup through LRCLIB.
-   Describe the track metadata sent for lyric searches in the privacy policy.
-6. Submit for certification. After publication, add the actual Store listing URL
-   (`https://apps.microsoft.com/detail/<Store-ID>`) to the Install section and test
-   the [web installer](https://learn.microsoft.com/en-us/windows/apps/distribute-through-store/how-to-use-store-web-installer-for-distribution)
-   on a clean Windows machine.
-
-The Store workflow runs independently of Linux and GitHub Releases. It validates
-the manifest and runs a snapshot test on unpacked files. Test the installed Store
-build separately for playback, lyrics and launch with Smart App Control enabled.
-
 ### Standalone Windows installer signing
 
 For standalone Inno Setup installers only, configure GitHub Actions secrets `WINDOWS_PFX_BASE64`
