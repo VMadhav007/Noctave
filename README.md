@@ -19,7 +19,7 @@ Choose one download for an **Intel or AMD 64-bit** computer. Each guide includes
 | Arch Linux and Manjaro | [AppImage](https://github.com/VMadhav007/Noctave/releases/download/v0.1.8/Noctave-x86_64.AppImage) | [Arch and Manjaro](#arch-linux-and-manjaro) |
 | Other Linux distributions | [AppImage](https://github.com/VMadhav007/Noctave/releases/download/v0.1.8/Noctave-x86_64.AppImage) | [AppImage](#other-linux-distributions) |
 
-[All releases](https://github.com/VMadhav007/Noctave/releases) · [Linux checksums](https://github.com/VMadhav007/Noctave/releases/download/v0.1.8/SHA256SUMS) · [Build on Windows](#build-on-windows-with-one-command)
+[All releases](https://github.com/VMadhav007/Noctave/releases) · [Linux checksums](https://github.com/VMadhav007/Noctave/releases/download/v0.1.8/SHA256SUMS)
 
 ## Windows
 
@@ -128,7 +128,7 @@ Start a song in Spotify or another supported desktop player, then open Noctave. 
 
 Noctave controls the active player through MPRIS on Linux or the system media session on Windows. The player determines which actions are available. A missing seek handle means the duration or seeking capability is unavailable. Live streams and some browser sessions may restrict seeking.
 
-Noctave sends track details to [LRCLIB](https://lrclib.net/) for synchronized lyrics. Use `--offline` to disable online lookups. To try the included lyrics from a source checkout, run `cargo run --release -- --offline --lrc src/afterglow.lrc` and press Space. In standalone LRC mode, the controls move through the lyrics without playing audio. Previous and next jump between lyric lines.
+Noctave sends track details to [LRCLIB](https://lrclib.net/) for synchronized lyrics. Use `--offline` to disable online lookups. To follow a local lyrics file, press **Ctrl+O**, choose an LRC file, and press **Space**. In standalone LRC mode, the controls move through the lyrics without playing audio. Previous and next jump between lyric lines.
 
 ## Lyric styles
 
@@ -143,39 +143,3 @@ Move the pointer to the top to choose Cover, Poster, Constellation, Space, Pop, 
 | [![Aura lyric style](docs/images/aura.png)](docs/images/aura.png) | [![Ink lyric style](docs/images/ink.png)](docs/images/ink.png) | [![Pulse lyric style](docs/images/pulse.png)](docs/images/pulse.png) |
 
 [Back to downloads](#install)
-
-## Development and publishing
-
-### Build on Windows with one command
-
-[Download the source](https://github.com/VMadhav007/Noctave/archive/refs/heads/main.zip)
-and extract it, or clone the repository. Open PowerShell in the folder containing
-`Cargo.toml` and run the following command.
-
-```powershell
-powershell.exe -NoProfile -File .\build-windows.ps1
-```
-
-The script uses WinGet to install MSYS2 if needed, updates the MSYS2 environment
-(including existing packages), installs Rust, GCC, GTK 4 and json-c for UCRT64,
-then builds in a fresh directory and checks the EXE and DLLs for x64 format. Accept any installation prompts.
-If WinGet is unavailable, install [MSYS2](https://www.msys2.org/) first.
-For a custom location, append `-MsysRoot "D:\msys64"` to the command.
-Open `bin\noctave.exe` inside the portable folder printed at the end of the build.
-
-### Standalone Windows installer signing
-
-For standalone Inno Setup installers only, configure GitHub Actions secrets `WINDOWS_PFX_BASE64`
-(a base64-encoded, password-protected PFX with a trusted code-signing key)
-and `WINDOWS_PFX_PASSWORD`. Only use an exportable key if your issuer permits
-it. Hardware-backed keys require a different signing integration.
-Protect main and review workflow changes before merging.
-
-Main verifies installed EXE and DLL signatures before distributing signed Windows installers.
-Without signing credentials, automation publishes the portable ZIP and retains the unsigned installer as a workflow artifact. The v0.1.8 release also includes that installer as a separate upload.
-The ZIP has a separate SHA256 file and is published after the Linux release.
-If signing fails, the Windows job fails but Linux can still publish.
-Retrying the same commit can add a signed installer and its own checksum.
-Pull requests and other branches build unsigned test installers.
-Use a new Cargo version and update Cargo.lock for a new release.
-Existing release assets are never replaced.
