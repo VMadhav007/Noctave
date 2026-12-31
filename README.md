@@ -4,6 +4,11 @@ Follow synchronized lyrics, change the look of each line, and control your deskt
 
 [![Download for Windows (.exe)](docs/images/download-windows.svg)](https://github.com/VMadhav007/Noctave/releases/download/v0.1.8/Noctave-Setup.exe) [![Linux downloads](docs/images/download-linux.svg)](#linux)
 
+
+
+https://github.com/user-attachments/assets/fd044b8c-6e37-4d7b-88f6-12adbadc048c
+
+
 [Playback](#playback) · [Nine lyric styles](#lyric-styles)
 
 ## Install
